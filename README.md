@@ -1,0 +1,145 @@
+# discord-docs
+
+Repo com duas metades:
+
+1. **Docs/configs do bot Discord (YAGPDB)** — sistema de níveis, cargos,
+   menu de reação e loja de mídia, com os templates prontos para colar no
+   dashboard.
+2. **Tooling de sprites Ragnarok Online (kRO)** — leitores de GRF/SPR/ACT,
+   indexação de GRFs (inclusive repacks com tabela partida), e geradores
+   de mídia: os 98 emoticons do jogo em GIF lossless e memes com sprites
+   do próprio jogo.
+
+Tudo roda com **Python 3.x** a partir da raiz do repo. Única dependência
+externa (só para os emoticons): `pip install pillow numpy`.
+
+---
+
+## 1. Docs do bot (YAGPDB)
+
+| Doc | Conteúdo |
+|---|---|
+| [yagpdb-leveling-setup.md](yagpdb-leveling-setup.md) | Comandos 1–7: sistema de níveis (XP, recompensas de cargo, leaderboard) com templates completos |
+| [yagpdb-commands-8-14.md](yagpdb-commands-8-14.md) | Comandos 8–14: menu de reação (`-rolemenu`) e loja de mídia (`-gif`/`-image`) com templates |
+| [yagpdb-roles-and-media-guide.md](yagpdb-roles-and-media-guide.md) | Guia operacional do dia a dia: ordem de cargos, escada de recompensas, publicar menu, regras de link para GIF |
+
+Fluxo recomendado: colar os templates dos dois primeiros no dashboard do
+YAGPDB e usar o terceiro como manual de operação.
+
+## 2. Tools de sprites Ragnarok (`tools/`)
+
+Índice técnico completo (com detalhes de formato e histórico): [tools/README.md](tools/README.md).
+Aqui, o guia de uso.
+
+### 2.1 Ler um GRF e extrair arquivos
+
+```python
+import sys; sys.path.insert(0, "tools")
+from grf_extract import Grf
+
+g = Grf("caminho/data.grf")          # aceita GRF clássico e repacks com
+data = g.read(r'data\sprite\몬스터\baphomet.spr')   # tabela partida (fallback multi-snapshot)
+```
+
+Nomes de arquivo GRF são **cp949** (coreano). Nomes quebrados em tela são
+mojibake — a legenda de pastas está em [HANGUL_LEGENDA.md](HANGUL_LEGENDA.md).
+
+### 2.2 Indexar / reempacotar / catalogar GRFs
+
+```bash
+# índice leve (JSON: nome -> [offset, tamanhos, tipo])
+python tools/grf_index.py build arquivo.grf saida.json
+
+# índice COMPLETO, inclusive repacks com tabela partida em snapshots
+python tools/grf_index_full.py arquivo.grf saida.json
+#   saída padrão: media/_src/grf_index/<nome>.full.json
+
+# catálogo unificado de todos os *.full.json — sem caminho fixo:
+python tools/grf_catalog.py --rebuild
+# resolver/extractor: diz de qual GRF da pasta veio cada arquivo
+python tools/grf_catalog.py <pasta_com_os_grfs> data\sprite\몬스터\baphomet.spr
+
+# reempacotar: payloads zlib copiados verbatim, header canônico kRO
+python tools/grf_pack.py saida.grf base.json override.json   # último = primário
+```
+
+### 2.3 Renderizar sprites (.spr/.act + paleta)
+
+```bash
+# um sprite -> PNG (com paleta externa opcional)
+python tools/spr_reader.py in.spr out.png [paleta.pal]
+```
+
+```python
+# frames do ACT via Python (mirror/escala/rotação/âncoras; sem CLI)
+import sys; sys.path.insert(0, "tools")
+from act_reader import read_act, render_frame, export_action
+```
+
+### 2.4 Consertar nomes mojibake de pastas extraídas
+
+```bash
+python tools/fix_names.py <pasta>          # dry-run
+python tools/fix_names.py <pasta> --apply  # aplica (cp1252 <-> euc-kr)
+```
+
+### 2.5 Gerar os emoticons (GIF lossless)
+
+```bash
+python tools/emotes_gift.py
+```
+
+Saída: `media/emotes/emote_XXX.gif` (regra: `emote_XXX.gif` = `/e(XXX+1)`),
+folha de legenda e `manifest.json`. Requer Pillow + numpy e os
+`emotion.spr/.act` em `media/_src/emotes/` (pasta gitignored — re-extraia
+do seu data.grf antes de rodar). URLs prontas pro bot:
+`media/emotes/bot_urls.txt`.
+
+### 2.6 Gerar os memes
+
+Meme "você está atrapalhando meu up" (High Priest caído + Baphomet):
+
+```bash
+# gerador universal: cabeça, cabelo e piso por linha de comando
+python media/_src/render_meme_up_universal.py --listar
+python media/_src/render_meme_up_universal.py --head 35 --hair 6 \
+    --floor prtmaze --out media/meu-meme.png
+#   --floor: v1 (procedural) | prtmaze | glast | caminho/para/textura.bmp
+
+# variantes one-shot já aprovadas
+python media/_src/render_meme_up.py          # v1 (piso procedural)
+python media/_src/render_meme_up_v2.py       # 3 cenas v2 (bg/prtmaze/glast)
+python media/_src/render_meme_up_prtmaze.py  # piso real do Prontera Maze
+python media/_src/render_meme_up_glast.py    # piso de Glast Heim
+python media/_src/render_meme_garra.py       # "cadê a garra?" (Freyja)
+```
+
+Saída aprovada: `media/baphomet-up*.png` e `media/freyja-garra.png`.
+A costura cabeça-corpo usa as âncoras do ACT; as correções manuais por
+cabeça (`HEAD_FIX` / `HEAD_FIX_FEM`) estão documentadas em
+[tools/README.md](tools/README.md).
+
+> Os geradores leem sprites de `G:\Ragnarok\data.grf` — **caminho
+> exclusivo desta máquina** (ver seção 4).
+
+## 3. Scripts históricos
+
+`tools/custom_v2_index.py`, `custom_v2_round2.py`, `idx_fresh_official.py`
+e `cross_validate.py` são one-shot que geraram os índices commitados em
+`media/_src/grf_index/` — são o registro de **como** nasceram e só rodam
+de novo se os GRFs de referência existirem. Não fazem parte do fluxo
+normal.
+
+## 4. O que é re-extratável (e de onde)
+
+- Os índices em `media/_src/grf_index/` são **commitados** e sobrevivem
+  mesmo sem os GRFs: basta o payload do GRF (`seek(srcpos+0x2E)` →
+  `saligned` bytes → zlib) para re-extrair qualquer arquivo.
+- Os GRFs em si vivem na nuvem pessoal do dono do repo; o GRF "vivo" do
+  jogo (`G:\Ragnarok\data.grf`) só existe nesta máquina. Os dados
+  extraídos em `media/_src/` são **gitignored** e podem ser apagados e
+  regerados a partir do GRF-fonte.
+- Em outra máquina: use `grf_catalog.py` com os GRFs que você tiver
+  (baixados da nuvem) — nenhum tool depende de caminho fixo exceto os
+  geradores de meme (caminho do data.grf instalado, no topo do
+  `render_meme_up.py`).
