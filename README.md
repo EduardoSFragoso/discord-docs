@@ -63,6 +63,16 @@ python tools/grf_catalog.py <pasta_com_os_grfs> data\sprite\몬스터\baphomet.s
 python tools/grf_pack.py saida.grf base.json override.json   # último = primário
 ```
 
+### 2.3 Pegar um arquivo do GRF (atalho do dia a dia)
+
+```bash
+# acha o arquivo no catálogo, extrai do GRF certo da pasta (com fallback
+# entre GRFs e validação de magic) — sem precisar indexar nada de novo:
+python tools/pega.py data\sprite\몬스터\baphomet.spr
+python tools/pega.py <arquivo> [...] --pasta G:/Download --para media/_src/pega
+python tools/pega.py --listar data\texture\프론테라   # procura por prefixo
+```
+
 ### 2.3 Renderizar sprites (.spr/.act + paleta)
 
 ```bash

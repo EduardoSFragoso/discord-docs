@@ -15,6 +15,7 @@ precisa de extras: `pip install pillow numpy`.
 | [`grf_pack.py`](grf_pack.py) | Reempacota GRFs num único GRF com nomes corretos: payloads zlib copiados verbatim, dedup por md5, header no layout canônico kRO (o que o GRF Editor aceita sem pedir senha) | `python tools/grf_pack.py <saida.grf> <base.json> [override.json ...]` — o **último** JSON é o primário |
 | [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `media/_src/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |
 | [`grf_catalog.py`](grf_catalog.py) | Catálogo unificado de todos os `*.full.json` (sem caminho fixo): mapeia cada arquivo → GRFs que o têm, com ordem de prioridade e fallback automático quando um GRF tem o arquivo corrompido | `python tools/grf_catalog.py --rebuild` · `python tools/grf_catalog.py <pasta_dos_grfs> <arquivo> [...]` (resolve e mostra de qual GRF veio) |
+| [`pega.py`](pega.py) | Atalho do dia a dia: dado um caminho dentro do GRF, extrai do GRF certo (via catálogo, com fallback e validação de magic) sem precisar saber de onde veio | `python tools/pega.py data\sprite\몬스터\baphomet.spr [--pasta G:/Download] [--para <dir>]` · `--listar data\texture\프론테라` |
 | [`spr_reader.py`](spr_reader.py) | Leitor `.spr` v1.2/v2.0 → imagens paletadas (index 0 = transparente); suporta paleta externa | `from spr_reader import read_spr` · CLI: `python tools/spr_reader.py <in.spr> <out.png> [external.pal]` |
 | [`act_reader.py`](act_reader.py) | Leitor `.act` (todas as versões 2.x, incl. a cauda v2.4/+ das sprites de player) + composição/render de frames e contact sheets | `from act_reader import read_act, render_frame, export_action` |
 | [`fix_names.py`](fix_names.py) | Conserta nomes mojibake de pastas extraídas (cp1252 ↔ euc-kr roundtrip) | `python tools/fix_names.py <pasta>` (dry-run) · `--apply` |
@@ -69,8 +70,10 @@ só rodam de novo se você recriar os GRFs/pastas de referência.
 
 ## Convenções do ecossistema
 
-- **Índices** (`media/_src/grf_index/*.json`, comitados com `-f`):
-  `nome cp949 unicode → [srcpos, srclen, saligned, declen, ftype]`;
+- **Índices** (`media/_src/grf_index/`, commitados com `-f`, incluindo os
+  `.full.json` e o `catalog.json`):
+  leves: `nome cp949 unicode → [srcpos, srclen, saligned, declen, ftype]`;
+  full: mesmo registro + snapshots de tabela e stats por extensão/pasta;
   payload = `seek(srcpos + 0x2E) → saligned bytes → zlib → declen`.
   São a única sobrevivência dos GRFs originais apagados.
 - **Header canônico do `grf_pack.py`** (por que o GRF Editor aceita): bytes
