@@ -34,5 +34,5 @@ python tools/emotes_gift.py
 ```
 
 (requere só Pillow + numpy; lê os .spr/.act de
-`media/_src/emotes/` — pasta gitignored: re-extraia do seu
+`tools/data/emotes/` — pasta gitignored: re-extraia do seu
 data.grf/kRO antes de rodar)

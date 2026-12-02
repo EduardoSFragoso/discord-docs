@@ -52,7 +52,7 @@ python tools/grf_index.py build arquivo.grf saida.json
 
 # índice COMPLETO, inclusive repacks com tabela partida em snapshots
 python tools/grf_index_full.py arquivo.grf saida.json
-#   saída padrão: media/_src/grf_index/<nome>.full.json
+#   saída padrão: tools/data/grf_index/<nome>.full.json
 
 # catálogo unificado de todos os *.full.json — sem caminho fixo:
 python tools/grf_catalog.py --rebuild
@@ -69,7 +69,7 @@ python tools/grf_pack.py saida.grf base.json override.json   # último = primár
 # acha o arquivo no catálogo, extrai do GRF certo da pasta (com fallback
 # entre GRFs e validação de magic) — sem precisar indexar nada de novo:
 python tools/pega.py data\sprite\몬스터\baphomet.spr
-python tools/pega.py <arquivo> [...] --pasta G:/Download --para media/_src/pega
+python tools/pega.py <arquivo> [...] --pasta G:/Download --para tools/data/pega
 python tools/pega.py --listar data\texture\프론테라   # procura por prefixo
 ```
 
@@ -101,7 +101,7 @@ python tools/emotes_gift.py
 
 Saída: `media/emotes/emote_XXX.gif` (regra: `emote_XXX.gif` = `/e(XXX+1)`),
 folha de legenda e `manifest.json`. Requer Pillow + numpy e os
-`emotion.spr/.act` em `media/_src/emotes/` (pasta gitignored — re-extraia
+`emotion.spr/.act` em `tools/data/emotes/` (pasta gitignored — re-extraia
 do seu data.grf antes de rodar). URLs prontas pro bot:
 `media/emotes/bot_urls.txt`.
 
@@ -111,17 +111,17 @@ Meme "você está atrapalhando meu up" (High Priest caído + Baphomet):
 
 ```bash
 # gerador universal: cabeça, cabelo e piso por linha de comando
-python media/_src/render_meme_up_universal.py --listar
-python media/_src/render_meme_up_universal.py --head 35 --hair 6 \
+python tools/render_meme_up_universal.py --listar
+python tools/render_meme_up_universal.py --head 35 --hair 6 \
     --floor prtmaze --out media/meu-meme.png
 #   --floor: v1 (procedural) | prtmaze | glast | caminho/para/textura.bmp
 
 # variantes one-shot já aprovadas
-python media/_src/render_meme_up.py          # v1 (piso procedural)
-python media/_src/render_meme_up_v2.py       # 3 cenas v2 (bg/prtmaze/glast)
-python media/_src/render_meme_up_prtmaze.py  # piso real do Prontera Maze
-python media/_src/render_meme_up_glast.py    # piso de Glast Heim
-python media/_src/render_meme_garra.py       # "cadê a garra?" (Freyja)
+python tools/render_meme_up.py          # v1 (piso procedural)
+python tools/render_meme_up_v2.py       # 3 cenas v2 (bg/prtmaze/glast)
+python tools/render_meme_up_prtmaze.py  # piso real do Prontera Maze
+python tools/render_meme_up_glast.py    # piso de Glast Heim
+python tools/render_meme_garra.py       # "cadê a garra?" (Freyja)
 ```
 
 Saída aprovada: `media/baphomet-up*.png` e `media/freyja-garra.png`.
@@ -136,18 +136,18 @@ cabeça (`HEAD_FIX` / `HEAD_FIX_FEM`) estão documentadas em
 
 `tools/custom_v2_index.py`, `custom_v2_round2.py`, `idx_fresh_official.py`
 e `cross_validate.py` são one-shot que geraram os índices commitados em
-`media/_src/grf_index/` — são o registro de **como** nasceram e só rodam
+`tools/data/grf_index/` — são o registro de **como** nasceram e só rodam
 de novo se os GRFs de referência existirem. Não fazem parte do fluxo
 normal.
 
 ## 4. O que é re-extratável (e de onde)
 
-- Os índices em `media/_src/grf_index/` são **commitados** e sobrevivem
+- Os índices em `tools/data/grf_index/` são **commitados** e sobrevivem
   mesmo sem os GRFs: basta o payload do GRF (`seek(srcpos+0x2E)` →
   `saligned` bytes → zlib) para re-extrair qualquer arquivo.
 - Os GRFs em si vivem na nuvem pessoal do dono do repo; o GRF "vivo" do
   jogo (`G:\Ragnarok\data.grf`) só existe nesta máquina. Os dados
-  extraídos em `media/_src/` são **gitignored** e podem ser apagados e
+  extraídos em `tools/data/` são **gitignored** e podem ser apagados e
   regerados a partir do GRF-fonte.
 - Em outra máquina: use `grf_catalog.py` com os GRFs que você tiver
   (baixados da nuvem) — nenhum tool depende de caminho fixo exceto os

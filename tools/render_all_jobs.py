@@ -1,6 +1,6 @@
 """Renderiza TODOS os jobs com paleta: corpo (cloth pal 0) + cabeca (hair 1).
 
-Saida: media/_src/jobs/{nome}.png (idle 8 direcoes) + media/_src/jobs.html
+Saida: tools/data/jobs/{nome}.png (idle 8 direcoes) + tools/data/jobs.html
 """
 import os
 import sys
@@ -16,7 +16,7 @@ HEAD_N = 2
 HAIR_COLOR = 1
 # paletas extraidas com nomes corretos (grf_index.py, fonte: data-custom.grf)
 PAL_LIMPA = r"C:/Users/<usuario>/Downloads/palette_limpa"
-OUT = "media/_src/jobs"
+OUT = "tools/data/jobs"
 
 moj = lambda s: s.encode("euc-kr").decode("cp1252")
 
@@ -136,7 +136,7 @@ for gen in ("남", "여"):
         except Exception as e:
             erros.append((name, str(e)[:80]))
 
-with open("media/_src/jobs.html", "w", encoding="utf-8") as fh:
+with open("tools/data/jobs.html", "w", encoding="utf-8") as fh:
     fh.write('<!doctype html>\n<meta charset="utf-8">\n<title>Jobs completos</title>\n'
              '<body style="background:#222;color:#eee;font-family:sans-serif">\n'
              '<h1>Todos os jobs — corpo+cabeça, clothes 0, cabelo 2/cor '
@@ -147,8 +147,8 @@ with open("media/_src/jobs.html", "w", encoding="utf-8") as fh:
         fh.write(f'<figure><figcaption>{name}</figcaption>'
                  f'<img loading="lazy" src="{rel}"></figure>\n')
     # composicoes mortas (render_dead.py): 8 dirs de arcebispo 남/여
-    dead = sorted(os.listdir("media/_src/dead")) \
-        if os.path.isdir("media/_src/dead") else []
+    dead = sorted(os.listdir("tools/data/dead")) \
+        if os.path.isdir("tools/data/dead") else []
     if dead:
         fh.write('<h2>Arcebispo morto (actions 56-63)</h2>\n')
         for f in dead:

@@ -1,7 +1,7 @@
 """Indice v2 do custom_decoded com nomes higienizados (v2 do algoritmo).
 
 ONE-SHOT historico: referencia Downloads/custom_decoded.grf (apagado).
-Produto final comitado: media/_src/grf_index/custom_v2.json.
+Produto final comitado: tools/data/grf_index/custom_v2.json.
 
 Cada parte do nome quebrado eh SUFIXO de string da parte real (o strip
 comeu bytes do comeco). Match: por nome de arquivo + sufixo
@@ -112,4 +112,4 @@ for nome, (srclen, saligned, declen, srcpos, ftype) in g.entries.items():
 print('colisoes descartadas:', colisoes, '| entradas finais:', len(out['entries']))
 with open(r'media\_src\grf_index\custom_v2.json', 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
-print('salvo media/_src/grf_index/custom_v2.json')
+print('salvo tools/data/grf_index/custom_v2.json')

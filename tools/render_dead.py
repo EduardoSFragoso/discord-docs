@@ -1,11 +1,11 @@
 """Composicao "morto" (actions 56-63 do body act, 1 frame cada, 8 dirs).
 
 Renderiza corpo+cabeca ja costurados para cada direcao do arcebispo, salva
-frames individuais em media/_src/dead/ e um contact sheet. Reuso estilo
+frames individuais em tools/data/dead/ e um contact sheet. Reuso estilo
 baphomet-up.png. Nao importa render_all_jobs (que executa o lote todo no
 import) — o compose() vem duplicado daqui.
 
-Run (do ROOT do repo): python media/_src/render_dead.py
+Run (do ROOT do repo): python tools/render_dead.py
 """
 import os
 import sys
@@ -21,7 +21,7 @@ HEAD_N = 2
 HAIR_COLOR = 1
 DEAD_ACTIONS = list(range(56, 64))   # die/freeze: 1 frame por direcao
 DIRS = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"]
-OUT = "media/_src/dead"
+OUT = "tools/data/dead"
 
 moj = lambda s: s.encode("euc-kr").decode("cp1252")
 

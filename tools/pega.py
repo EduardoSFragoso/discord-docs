@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """Pega arquivos do(s) GRF(s) via catalogo, sem saber de qual GRF veio.
 
-Le media/_src/grf_index/catalog.json, acha em qual GRF o arquivo existe
+Le tools/data/grf_index/catalog.json, acha em qual GRF o arquivo existe
 (na ordem de prioridade, com fallback automatico quando um GRF tem o
 arquivo corrompido), extrai e valida o magic. Nomes cp949 funcionam.
 
 Uso (do root do repo):
   python tools/pega.py data\\sprite\\몬스터\\baphomet.spr
-  python tools/pega.py <arquivo> [...] --pasta G:/Download --para media/_src/pega
+  python tools/pega.py <arquivo> [...] --pasta G:/Download --para tools/data/pega
   python tools/pega.py --listar data\\texture\\프론테라
 """
 import os
@@ -23,7 +23,7 @@ for _stream in (sys.stdout, sys.stderr):
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
-CATALOGO = os.path.join(AQUI, os.pardir, "media", "_src", "grf_index", "catalog.json")
+CATALOGO = os.path.join(AQUI, "data", "grf_index", "catalog.json")
 # pastas onde os GRFs costumam estar nesta maquina (nenhum caminho e fixo:
 # --pasta vence; se nada for achado, tenta o cwd)
 PASTAS_PADRAO = ["G:/Download", "G:/Ragnarok", "."]

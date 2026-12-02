@@ -1,4 +1,4 @@
-_src/
+tools/data/
 __pycache__/
 *.pyc
 fix_names_report.txt
