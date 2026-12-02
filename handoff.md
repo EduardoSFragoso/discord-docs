@@ -79,7 +79,7 @@ nenhuma tool de leitura depende de caminho fixo.
 - `render_meme_up_universal.py` e os one-shot extraem os sprites de
   que precisam para `media/_src/meme_src/` (gitignored) a cada run —
   regenerável, não commitar.
-- O meme v1 original (`media/baphomet-up.png`) foi feito com sheets
+- O meme v1 original (`media/baphomet-up-legacy.png`) foi feito com sheets
   antigas; os novos (`baphomet-up-bg.png` e v2) usam o pipeline atual.
 - `media/gifs/` tem 1 GIF legendado avulso (fonte YouTube); não há
   pipeline para ele.
