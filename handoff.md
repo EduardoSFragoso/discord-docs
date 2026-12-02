@@ -1,99 +1,105 @@
-# Handoff — Discord Docs (YAGPDB, mídia, sprites RO)
+# Handoff — discord-docs
 
-## Sprites Ragnarok direto da fonte (pipeline novo, maio/2026)
+> Estado do projeto em 2026-06. Leia o [README.md](README.md) primeiro:
+> ele tem o guia de uso de todas as tools; isto aqui é o contexto de
+> manutenção — onde estamos, por que as coisas são do jeito que são, e
+> o que fica pendente.
 
-- **Fonte**: GRF do Latam extraído pelo GRF Editor v1.9.1.8 (Tokei) para
-  `C:\Users\<usuario>\Downloads\sprite\` (~7GB, ~194k arquivos).
-  Nomes de pasta coreanos viram mojibake na extração (ex.: `ÀÌ¸®Áö`,
-  `¸ó½ºÅÍ` = monsters) — inofensivo, os `.spr`/`.act` que interessam têm
-  nomes latin (baphomet, 4_*, etc.).
-- **Decodificador**: `tools/spr_reader.py` — lê `.spr` v1.2 (paleta RLE)
-  e v2.0, e exporta PNG/contact sheet. Testado com `npc/baphomet.spr`
-  (43 frames, pixel-perfect). Formato de referência: `libgrf/sprite.c`
-  (OpenKore/neoncube) — magic `SP 01 02`, imagens no offset 8,
-  por imagem w/h/compressed_len **u16**, RLE com byte-0 = contagem de
-  zeros, paleta nos últimos 1024 bytes.
-- **SPR v2.0** (`SP 00 02`, magic revisado empiricamente; 64/65 flores
-  do dump validam a leitura): igual v1.2 mas **sem RLE e sem
-  compressed_len** — entrada = u16 w, u16 h + w*h bytes crus de índice
-  de paleta; paleta igual (últimos 1024 bytes). `n_imagens == 0` é
-  possível (arquivo degenerado, ex. `ÀÌÆÑÆ®/ef_snow.spr`). Varredura do
-  dump: 86.528 arquivos v1.2 e 65 v2.0 (todas asas/robe) — **não existe
-  SPR 2.1+ (RGBA zlib/TGA) neste GRF**; suporte fica fora de escopo
-  até aparecer uma amostra real.
-- **Fix de nomes zuados**: `tools/fix_names.py` — a extração do GRF
-  Editor em Windows pt-BR decodificou os nomes EUC-KR (coreano) como
-  CP1252. O script refaz o caminho (nome -> encode cp1252 -> decode
-  euc-kr) e renomeia; seco com relatório em UTF-8
-  (`fix_names_report.txt`, console não imprime coreano). Foi aplicado à
-  pasta extraída: diretórios como `¸ó½ºÅÍ` viraram `몬스터`.
-- **Pendências do leitor**: nenhuma bloqueante; se aparecer um `.spr`
-  2.1+ (RGBA zlib/TGA), não confiar na ordem de campos sem amostra.
-  O parser de `.act` existe e funciona: `tools/act_reader.py`
-  (v2.0-2.5, lê actions/frames/layers com offsets, mirror, escala e
-  rotação; `render_frame`/`export_action`/`export_act_grid` pra render).
-  Mapa de ações de monstro: 0-7 idle, 8-15 walk, 16-23 attack,
-  24-31 flinch (6f), 32 die (5f), por direção. Spec de referência:
-  `media/_src/act_spec.md` (gitignored) (rdw-archive ACT.MD) + baphomet.act v2.1!? (kRO
-  Latam): stride fixo 72B/frame c/ 1 layer, bloco 8B unknown entre
-  layers e soundId (o loader do GRF Editor omite), sensível a região
-  fantasma de actions declaradas no header (parser lê parcial).
-  O "arcebispo morto" não apareceu com nome latin no dump (procurar
-  NPC/QS ou sheets da web).
-- **Preview atual**: composição de `baphomet-up.png` feita com as
-  sheets antigas; a imagem final aprovada está em `media/baphomet-up.png`
-  e publicada (raw link no GitHub). Caso precise refazer usar os frames
-  do GRF: baphomet = `Downloads/sprite/npc/baphomet.spr`.
-  O "arcebispo morto" não apareceu com nome latin no dump (procurar
-  NPC/QS ou sheets da web).
+## O que o projeto é
 
-## Jobs do GRF com paleta externa (24/11/2026)
+1. **Config/docs do bot Discord (YAGPDB)**: sistema de níveis (comandos
+   1–7), menu de reação (8–10) e loja de mídia `-gif`/`-image` (11–14).
+   Templates completos nos docs `yagpdb-*.md` — prontos para colar no
+   dashboard. Os comandos estão no ar no servidor.
+2. **Tooling de sprites Ragnarok (kRO)** em `tools/`: leitor GRF próprio
+   (lê inclusive repacks com tabela partida), leitores SPR/ACT, índices,
+   catálogo multi-GRF, e geradores de mídia.
+3. **Mídia gerada e commitada**: os 98 emoticons do jogo em GIF lossless
+   (`media/emotes/`, URLs prontas em `bot_urls.txt`), memes com sprites
+   do jogo (`media/baphomet-up*.png`, `media/freyja-garra.png`).
 
-- Renderizados com `render_jobs.py` (media/_src, gitignored) usando as
-  paletas oficiais de `Downloads\palette\¸ö\` (mojibake de `몸통`):
-  `ab_m-pal0/1.png` (Arc Bishop macho, 118 imgs), `ab_f-pal0/1.png`
-  (fêmea), `hp_m-pal0/1.png` (High Priest macho, 117). Saíram com a
-  cor certa do jogo (bege/azul). Página de candidatos atualizada com
-  elas no topo: `media/_src/candidatos.html` (preview em
-  http://localhost:8734/candidatos.html).
-- Corpo dos jobs fica em `sprite\인간족\몸통\{남,여}\`, cabeça em
-  `palette\¸Ó¸®\` (do lado de onde eu procurava). Paleta por job:
-  `palette\¸ö\{job}_{남|여}_{0..7}.pal`.
+## Onde estamos (validações fechadas)
 
-## GRFs padrão vs customizados (achados do dia)
+- **Costura cabeça-corpo por âncoras de ACT: resolvida e validada.**
+  Fórmula: `head_pos = anchor_corpo − anchor_cabeça + xy_layer`.
+  - Pose em pé: TODAS as cabeças (masc. 13/28–42 × paleta 0–8 e fem.
+    20/28–40 × 0–8) encaixam só com o lock — validado pixel a pixel.
+  - Pose morta deitada (action 64+6): offsets de camada do repack
+    divergem por cabeça (calibradas em épocas diferentes). Referência
+    visual = cabeça 28. Correções: heurística (borda direita + centro
+    vertical vs. a 28) e as tabelas manuais `HEAD_FIX` / `HEAD_FIX_FEM`
+    no `render_meme_up.py` (valores no [tools/README.md](tools/README.md)).
+  - Armadilhas conhecidas: cabeça 32 feminina tem ACT de geração trocada
+    (âncora estilo masculino); cabeça 41 masculina tem cabelo que passa
+    da borda direita do conteúdo — ambas quebram a heurística e por isso
+    têm valor manual calibrado no olho.
+- **Emoticons**: 98 GIFs lossless (paleta global exata, timing do campo
+  `speed` do ACT). Regra `emote_XXX.gif` = `/e(XXX+1)` confirmada contra
+  balões renderizados.
+- **Índices GRF**: `media/_src/grf_index/*.json` commitados; são a única
+  sobrevivência dos GRFs originais (os arquivos em si foram apagados do
+  disco e vivem em nuvem pessoal). Payload re-extratável com
+  `seek(srcpos+0x2E) → saligned → zlib`.
 
-- Todos os GRFs do Latam testados são **customizados**:
-  - `G:\Ragnarok\data.grf` (4.5GB): "Event Horizon", formato b64+CSV
-    próprio — inviável sem GUI.
-  - `Downloads\data-custom.grf` e `Downloads\official_data.grf`:
-    "Event Horizon" também.
-  - `Downloads\data.grf` (2.6GB, Jun/2020): magic e tabela clássicos
-    ("Master of Magic", versão 0x200) **mas** a file table vem partida
-    em 23 snapshots zlib espalhados pelo arquivo (header perde o
-    offset). Com o parser corrigido, **lê praticamente tudo**: amostra
-    aleatória de 300 arquivos -> 245 com magic confirmado (SPR/ACT/BMP),
-    52 com extensão sem magic conhecido lendo sem erro, 3 `.pal` que
-    só não batem com o header de paleta que assumi (falso negativo
-    provável). Os sprites dos jobs (ex. `아크비숍_남.spr`, 231.060
-    bytes) leem inteiros e com magic certo (a soma dos tamanhos
-    comprimidos da tabela fecha com os 2.6GB do arquivo).
-  - `tools/grf_extract.py` agora: (a) corrige o parser da entrada
-    (offset era u32 DEPOIS do byte de flags; o "<IIII" antigo engolia
-    o bitmap de flags junto e quebrava qualquer offset > 16MB) e
-    (b) faz fallback multi-snapshot: escaneia o arquivo por streams
-    zlib que começam com caminhos `data\`, agrupa os snapshots e na
-    leitura tenta um por um (o mais recente primeiro, valida
-    `len == declen`).
-- Consequência prática: pipeline próprio **funciona de novo** no
-  data.grf oficial de 2020 (caminho valioso pra extrair coisas que não
-  entraram no GRF Editor). Pro GRF do Latam instalado (Event Horizon)
-  o GRF Editor segue sendo o caminho; pasta extraída
-  `Downloads\sprite\` + spr_reader/act_reader renderizando com .pal.
+## Como regenerar cada entregável
 
-## Infra
+| Entregável | Como |
+|---|---|
+| Emoticons GIF | `python tools/emotes_gift.py` (precisa `media/_src/emotes/emotion.spr/.act`; Pillow+numpy) |
+| Meme "up" (qualquer variante) | `python media/_src/render_meme_up_universal.py --head N --hair C --floor v1\|prtmaze\|glast\|<bmp> --out x.png` |
+| Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
+| Meme "garra" (Freyja) | `render_meme_garra.py` (usa `G:/advs_tex` da instalação do jogo p/ piso) |
+| Jobs completos (referência) | `media/_src/render_all_jobs.py` (307/307 ok no último run) |
 
+Todos os geradores de meme leem sprites de `G:\Ragnarok\data.grf` —
+**caminho exclusivo desta máquina** (Event Horizon custom, 4.5 GB). Em
+outro clone: baixar os GRFs da nuvem e usar `tools/grf_catalog.py` —
+nenhuma tool de leitura depende de caminho fixo.
 
-- Backup do laro na VM: cron 04:00 UTC, script `~/backup_laro.sh`
-  (pg_dump → gzip → PAR OCI → healthchecks). Falha pontual em
-  24/11/2026 resolvida; crontab agora redireciona pra
-  `~/backup_laro/cron.log` (`>> ... 2>&1`) pra não falhar em silêncio.
+## Descobertas técnicas que valem ouro (detalhes em tools/README.md)
+
+- GRF oficial 2020 (2.6 GB, "Master of Magic" 0x200): tabela partida em
+  snapshots zlib — o `grf_extract.py` faz fallback multi-snapshot e lê
+  praticamente tudo (amostra de 300: 297 ok).
+- GRF do Latam instalado ("Event Horizon", b64+CSV próprio): só via GRF
+  Editor (extração em `Downloads\sprite\`, já apagada desta máquina).
+- Header canônico do `grf_pack.py` (o que faz o GRF Editor aceitar sem
+  pedir senha): bytes `0x0F–0x1D` = `00 01 … 0E`; `0x1E` = offset da
+  tabela rel. a `0x2E` (= 0 no nosso layout); `0x26` = n+7; `0x2A` =
+  0x200.
+- SPR v2.1+ (RGBA zlib/TGA) nunca apareceu em amostra — parser não
+  suporta até aparecer.
+- Nomes GRF = cp949. Mojibake: `s.encode('cp1252').decode('euc-kr')`
+  desfaz. Legenda de pastas: [HANGUL_LEGENDA.md](HANGUL_LEGENDA.md).
+
+## Pendências / conhecidos (nada bloqueante)
+
+- 3 `.pal` do GRF 2020 não batem com o header de paleta assumido
+  (falso negativo provável — não investigado).
+- `render_meme_up_universal.py` e os one-shot extraem os sprites de
+  que precisam para `media/_src/meme_src/` (gitignored) a cada run —
+  regenerável, não commitar.
+- O meme v1 original (`media/baphomet-up.png`) foi feito com sheets
+  antigas; os novos (`baphomet-up-bg.png` e v2) usam o pipeline atual.
+- `media/gifs/` tem 1 GIF legendado avulso (fonte YouTube); não há
+  pipeline para ele.
+- Preview local dos batches: `python -m http.server 8734` com cwd
+  `media/_src` (`/jobs.html`, `/candidatos.html`).
+
+## Limpeza de 2026-06 (o que saiu e por quê)
+
+- Removidos do repo: pastas de teste de costura (`media/anchor-teste*`,
+  `media/dead-teste-fem`, `media/universal-teste`) — o registro fica no
+  histórico do git (commit `0396fff`).
+- Removidos de `media/_src/` (gitignored): 33 scripts de debug/probe
+  one-shot (`dbg_*`, `probe*`, `idx_probe`, `run_idx*`, `check_*`,
+  `badnames*`, `patch_*`, `validate_pack`, `verify_*`, `cmp_v2`,
+  `clean_names_analysis`, `extract_html_text`), os clones de referência
+  em D (`zextractor/`, `zgrf/` — recuperáveis do GitHub upstream), o
+  material de vídeo (`yt/`) e os `__pycache__`.
+- Mantidos de propósito em `media/_src/`: os renderers utilitários
+  (`render_all_jobs`, `render_dead`, `render_full`, `sheets`,
+  `segment`, `pal_oracle`, `pal_ab_vs_rgba`, `rende_jobs`),
+  `act_spec.md`, `candidatos.html`, `debug_head_4.png` (prova visual do
+  fix de âncoras) e as pastas de dados (`jobs/`, `dead/`, `parts*`,
+  `salvage/`, `meme_src/`, `grf_index/`, `emotes/`, `ko_event/`).

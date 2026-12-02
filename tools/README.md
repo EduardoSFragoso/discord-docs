@@ -1,5 +1,8 @@
 # Tools — caixa de ferramentas do wrestling com GRF de ragnarok (kRO)
 
+> Guia de uso geral de todas as tools (com exemplos e pipelines): veja o
+> [README na raiz](../README.md). Este aqui é o índice técnico.
+
 Tudo roda com Python 3.x, a partir da raiz do repo. Só `emotes_gift.py`
 precisa de extras: `pip install pillow numpy`.
 
@@ -32,9 +35,10 @@ O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
 ### Costura cabeça-corpo (`render_meme_up.py`)
 
 - O lock do jogo é o par de âncoras do ACT: `head_pos = anchor_corpo −
-  anchor_cabeça + xy_layer`. Funciona na pose em pé para todas as cabeças
-  (validado: `media/anchor-teste/` = masculino 16×9, `media/anchor-teste-fem/`
-  = feminino 15×9, com paleta 0–8).
+  anchor_cabeça + xy_layer`. Na pose em pé, TODAS as cabeças encaixam
+  com o lock puro — validado para masculino (16 cabeças × 9 paletas) e
+  feminino (15 × 9); o registro visual dos testes ficou no histórico do
+  git (commits `0396fff`).
 - Na **pose morta deitada** (action 64+6) os offsets de camada do repack
   divergem por cabeça (foram calibrados em épocas diferentes). A referência
   visual é a cabeça 28; cabeças fora dela recebem correção de duas formas:
@@ -44,11 +48,12 @@ O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
     41 (0,+1) · 42 (+3,+0.5)
   - `HEAD_FIX_FEM` (feminino): 30 (−1.5,0) · 31 (+2,−5) · 32 (+2,−5) ·
     37 (+0.5,−1.5) · 38 (+2.5,+0.5) · 39 (+2.5,+1) · 40 (+1.5,−0.5)
+  - `render_person(..., head_no=N, gender="f")` seleciona corpo/referência
+    femininos (o padrão é masculino, que os geradores usam).
   - Armadilhas registradas: a 32 feminina tem ACT de geração trocada
     (âncora estilo masculino) e a 41 masculina tem cabelo que passa da
     borda direita do conteúdo — ambas quebram a heurística, por isso têm
-    valor manual. Teste da pose morta feminina: `media/dead-teste-fem/`,
-    universal: `media/universal-teste/`.
+    valor manual.
 
 ## Scripts históricos (one-shot — os GRFs de Downloads foram apagados)
 
