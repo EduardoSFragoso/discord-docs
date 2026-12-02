@@ -1,0 +1,12 @@
+# URLs raw dos memes — prontas pro YAGPDB
+# uso: -gif set <nome> <url>   |   depois: -gif <nome>
+# (imagens estáticas; se preferir no acervo de imagens, troque por -image set)
+
+-gif set up https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-bg.png
+-gif set up-v2 https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-bg-v2.png
+-gif set up-maze https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-prtmaze.png
+-gif set up-maze-v2 https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-prtmaze-v2.png
+-gif set up-glast https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-glast.png
+-gif set up-glast-v2 https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-glast-v2.png
+-gif set up-legacy https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/baphomet-up-legacy.png
+-gif set garra https://raw.githubusercontent.com/EduardoSFragoso/discord-docs/main/media/freyja-garra.png
