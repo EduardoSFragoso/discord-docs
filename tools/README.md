@@ -10,6 +10,8 @@ precisa de extras: `pip install pillow numpy`.
 | [`grf_extract.py`](grf_extract.py) | Leitor `.grf` v2xx/v3xx (kRO incluso, com obfuscação de tabela e fallback multi-snapshot p/ GRFs custom tipo Event Horizon) | `from grf_extract import Grf; g = Grf(path); g.read(r'data\sprite\...')` |
 | [`grf_index.py`](grf_index.py) | Indexa um GRF em JSON (`nome → [srcpos, srclen, saligned, declen, ftype]`) com nomes cp949 corretos; também extrai por prefixo | `python tools/grf_index.py build <arquivo.grf> <saida.json> [--prefix data\palette]` · `sample` · `extract` |
 | [`grf_pack.py`](grf_pack.py) | Reempacota GRFs num único GRF com nomes corretos: payloads zlib copiados verbatim, dedup por md5, header no layout canônico kRO (o que o GRF Editor aceita sem pedir senha) | `python tools/grf_pack.py <saida.grf> <base.json> [override.json ...]` — o **último** JSON é o primário |
+| [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `media/_src/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |
+| [`grf_catalog.py`](grf_catalog.py) | Catálogo unificado de todos os `*.full.json` (sem caminho fixo): mapeia cada arquivo → GRFs que o têm, com ordem de prioridade e fallback automático quando um GRF tem o arquivo corrompido | `python tools/grf_catalog.py --rebuild` · `python tools/grf_catalog.py <pasta_dos_grfs> <arquivo> [...]` (resolve e mostra de qual GRF veio) |
 | [`spr_reader.py`](spr_reader.py) | Leitor `.spr` v1.2/v2.0 → imagens paletadas (index 0 = transparente); suporta paleta externa | `from spr_reader import read_spr` · CLI: `python tools/spr_reader.py <in.spr> <out.png> [external.pal]` |
 | [`act_reader.py`](act_reader.py) | Leitor `.act` (todas as versões 2.x, incl. a cauda v2.4/+ das sprites de player) + composição/render de frames e contact sheets | `from act_reader import read_act, render_frame, export_action` |
 | [`fix_names.py`](fix_names.py) | Conserta nomes mojibake de pastas extraídas (cp1252 ↔ euc-kr roundtrip) | `python tools/fix_names.py <pasta>` (dry-run) · `--apply` |
@@ -19,6 +21,34 @@ precisa de extras: `pip install pillow numpy`.
 | Tool | O quê | Uso |
 |---|---|---|
 | [`emotes_gift.py`](emotes_gift.py) | 98 emoticons do kRO (`emotion.spr/.act`) → GIF **lossless** (paleta global exata, timing do campo `speed` do ACT). Saída em `media/emotes/` + legenda | `python tools/emotes_gift.py` |
+| [`../media/_src/render_meme_up_universal.py`](../media/_src/render_meme_up_universal.py) | Gerador universal do meme do Baphomet ("você está atrapalhando meu up"): cabeça, cor de cabelo e piso configuráveis por linha de comando; cada combinação gera um PNG novo sem tocar nos existentes | `python media/_src/render_meme_up_universal.py --listar` · `--head 13..42 --hair 0..7 --floor v1\|prtmaze\|glast\|<caminho.bmp> --out media/x.png` |
+
+Variantes prontas do mesmo meme (geradores one-shot em `media/_src/`):
+`render_meme_up.py` (v1, piso procedural), `render_meme_up_v2.py` (v2 das 3
+cenas, cabeça 35/cabelo 6), `render_meme_up_prtmaze.py` (piso real do
+Prontera Maze) e `render_meme_up_glast.py` (piso de Glast Heim resgatado).
+O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
+
+### Costura cabeça-corpo (`render_meme_up.py`)
+
+- O lock do jogo é o par de âncoras do ACT: `head_pos = anchor_corpo −
+  anchor_cabeça + xy_layer`. Funciona na pose em pé para todas as cabeças
+  (validado: `media/anchor-teste/` = masculino 16×9, `media/anchor-teste-fem/`
+  = feminino 15×9, com paleta 0–8).
+- Na **pose morta deitada** (action 64+6) os offsets de camada do repack
+  divergem por cabeça (foram calibrados em épocas diferentes). A referência
+  visual é a cabeça 28; cabeças fora dela recebem correção de duas formas:
+  heurística (alinha borda direita + centro vertical do conteúdo vs. a 28)
+  ou as tabelas manuais calibradas no olho, que têm prioridade:
+  - `HEAD_FIX` (masculino): 35 (+2,+1) · 38 (+3,−2) · 39 (+3,−3) ·
+    41 (0,+1) · 42 (+3,+0.5)
+  - `HEAD_FIX_FEM` (feminino): 30 (−1.5,0) · 31 (+2,−5) · 32 (+2,−5) ·
+    37 (+0.5,−1.5) · 38 (+2.5,+0.5) · 39 (+2.5,+1) · 40 (+1.5,−0.5)
+  - Armadilhas registradas: a 32 feminina tem ACT de geração trocada
+    (âncora estilo masculino) e a 41 masculina tem cabelo que passa da
+    borda direita do conteúdo — ambas quebram a heurística, por isso têm
+    valor manual. Teste da pose morta feminina: `media/dead-teste-fem/`,
+    universal: `media/universal-teste/`.
 
 ## Scripts históricos (one-shot — os GRFs de Downloads foram apagados)
 
