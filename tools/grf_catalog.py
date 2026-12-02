@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Catalogo unificado de todos os GRFs indexados, sem caminho fixo.
 
-Le os *.full.json de media/_src/grf_index/ e gera catalog.json:
+Le os *.full.json de tools/data/grf_index/ e gera catalog.json:
   - grfs: {nome_do_arquivo.grf: {size, count, snapshots}}  (so nomes)
   - prioridade: ordem de busca quando varios GRFs tem o mesmo arquivo
   - files: {arquivo: [grf1, grf2, ...]}  (grfs em ordem de prioridade)
@@ -19,7 +19,7 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
-IDX_DIR = os.path.join(os.path.dirname(AQUI), "media", "_src", "grf_index")
+IDX_DIR = os.path.join(AQUI, "data", "grf_index")
 CATALOG = os.path.join(IDX_DIR, "catalog.json")
 
 # ordem de prioridade para resolucao (primeiro GRF da lista vence):

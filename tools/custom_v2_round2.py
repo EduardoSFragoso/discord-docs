@@ -3,7 +3,7 @@ via arvore de parent-paths conhecidos (componente a componente, sufixo de
 string). O nome do arquivo (ultimo segmento) nao se mexe.
 
 ONE-SHOT historico: referencia classic_decoded.grf (apagado).
-Produto final comitado: media/_src/grf_index/custom_v2.json.
+Produto final comitado: tools/data/grf_index/custom_v2.json.
 """
 import json
 import os
@@ -98,4 +98,4 @@ print('colisoes descartadas:', len(novas) - len(fin), '| entradas finais:', len(
 with open(r'media\_src\grf_index\custom_v2.json', 'w', encoding='utf-8') as f:
     json.dump({'grf': custom_path, 'entries': fin}, f,
               ensure_ascii=False, separators=(',', ':'))
-print('salvo media/_src/grf_index/custom_v2.json')
+print('salvo tools/data/grf_index/custom_v2.json')

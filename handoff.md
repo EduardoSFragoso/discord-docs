@@ -36,7 +36,7 @@
 - **Emoticons**: 98 GIFs lossless (paleta global exata, timing do campo
   `speed` do ACT). Regra `emote_XXX.gif` = `/e(XXX+1)` confirmada contra
   balões renderizados.
-- **Índices GRF**: `media/_src/grf_index/*.json` commitados; são a única
+- **Índices GRF**: `tools/data/grf_index/*.json` commitados; são a única
   sobrevivência dos GRFs originais (os arquivos em si foram apagados do
   disco e vivem em nuvem pessoal). Payload re-extratável com
   `seek(srcpos+0x2E) → saligned → zlib`.
@@ -45,11 +45,11 @@
 
 | Entregável | Como |
 |---|---|
-| Emoticons GIF | `python tools/emotes_gift.py` (precisa `media/_src/emotes/emotion.spr/.act`; Pillow+numpy) |
-| Meme "up" (qualquer variante) | `python media/_src/render_meme_up_universal.py --head N --hair C --floor v1\|prtmaze\|glast\|<bmp> --out x.png` |
+| Emoticons GIF | `python tools/emotes_gift.py` (precisa `tools/data/emotes/emotion.spr/.act`; Pillow+numpy) |
+| Meme "up" (qualquer variante) | `python tools/render_meme_up_universal.py --head N --hair C --floor v1\|prtmaze\|glast\|<bmp> --out x.png` |
 | Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
 | Meme "garra" (Freyja) | `render_meme_garra.py` (usa `G:/advs_tex` da instalação do jogo p/ piso) |
-| Jobs completos (referência) | `media/_src/render_all_jobs.py` (307/307 ok no último run) |
+| Jobs completos (referência) | `tools/render_all_jobs.py` (307/307 ok no último run) |
 
 Todos os geradores de meme leem sprites de `G:\Ragnarok\data.grf` —
 **caminho exclusivo desta máquina** (Event Horizon custom, 4.5 GB). Em
@@ -77,29 +77,37 @@ nenhuma tool de leitura depende de caminho fixo.
 - 3 `.pal` do GRF 2020 não batem com o header de paleta assumido
   (falso negativo provável — não investigado).
 - `render_meme_up_universal.py` e os one-shot extraem os sprites de
-  que precisam para `media/_src/meme_src/` (gitignored) a cada run —
+  que precisam para `tools/data/meme_src/` (gitignored) a cada run —
   regenerável, não commitar.
 - O meme v1 original (`media/baphomet-up-legacy.png`) foi feito com sheets
   antigas; os novos (`baphomet-up-bg.png` e v2) usam o pipeline atual.
 - `media/gifs/` tem 1 GIF legendado avulso (fonte YouTube); não há
   pipeline para ele.
 - Preview local dos batches: `python -m http.server 8734` com cwd
-  `media/_src` (`/jobs.html`, `/candidatos.html`).
+  `tools/data` (`/jobs.html`, `/candidatos.html`).
 
 ## Limpeza de 2026-06 (o que saiu e por quê)
+
+> Reestruturação do mesmo dia: os scripts viraram tool e hoje moram em
+> `tools/` (incluindo os geradores de meme, antes em `media/_src`);
+> tudo que as tools precisam (dados extraídos, índices, specs) ficou em
+> `tools/data/` (gitignored, exceto `grf_index/` que é commitado). O
+> `media/` sobrou só com a mídia publicada (PNGs/GIFs/URLs).
 
 - Removidos do repo: pastas de teste de costura (`media/anchor-teste*`,
   `media/dead-teste-fem`, `media/universal-teste`) — o registro fica no
   histórico do git (commit `0396fff`).
-- Removidos de `media/_src/` (gitignored): 33 scripts de debug/probe
+- Removidos (estavam em `media/_src/`, hoje seria `tools/data/`): 33
+  scripts de debug/probe
   one-shot (`dbg_*`, `probe*`, `idx_probe`, `run_idx*`, `check_*`,
   `badnames*`, `patch_*`, `validate_pack`, `verify_*`, `cmp_v2`,
   `clean_names_analysis`, `extract_html_text`), os clones de referência
   em D (`zextractor/`, `zgrf/` — recuperáveis do GitHub upstream), o
   material de vídeo (`yt/`) e os `__pycache__`.
-- Mantidos de propósito em `media/_src/`: os renderers utilitários
+- Mantidos de propósito, agora em `tools/`: os renderers utilitários
   (`render_all_jobs`, `render_dead`, `render_full`, `sheets`,
-  `segment`, `pal_oracle`, `pal_ab_vs_rgba`, `rende_jobs`),
-  `act_spec.md`, `candidatos.html`, `debug_head_4.png` (prova visual do
-  fix de âncoras) e as pastas de dados (`jobs/`, `dead/`, `parts*`,
-  `salvage/`, `meme_src/`, `grf_index/`, `emotes/`, `ko_event/`).
+  `segment`, `pal_oracle`, `pal_ab_vs_rgba`, `rende_jobs`). Em
+  `tools/data/`: `act_spec.md`, `candidatos.html`, `debug_head_4.png`
+  (prova visual do fix de âncoras) e as pastas de dados (`jobs/`,
+  `dead/`, `parts*`, `salvage/`, `meme_src/`, `grf_index/`, `emotes/`,
+  `ko_event/`).

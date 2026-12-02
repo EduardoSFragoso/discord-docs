@@ -13,7 +13,7 @@ precisa de extras: `pip install pillow numpy`.
 | [`grf_extract.py`](grf_extract.py) | Leitor `.grf` v2xx/v3xx (kRO incluso, com obfuscação de tabela e fallback multi-snapshot p/ GRFs custom tipo Event Horizon) | `from grf_extract import Grf; g = Grf(path); g.read(r'data\sprite\...')` |
 | [`grf_index.py`](grf_index.py) | Indexa um GRF em JSON (`nome → [srcpos, srclen, saligned, declen, ftype]`) com nomes cp949 corretos; também extrai por prefixo | `python tools/grf_index.py build <arquivo.grf> <saida.json> [--prefix data\palette]` · `sample` · `extract` |
 | [`grf_pack.py`](grf_pack.py) | Reempacota GRFs num único GRF com nomes corretos: payloads zlib copiados verbatim, dedup por md5, header no layout canônico kRO (o que o GRF Editor aceita sem pedir senha) | `python tools/grf_pack.py <saida.grf> <base.json> [override.json ...]` — o **último** JSON é o primário |
-| [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `media/_src/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |
+| [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `tools/data/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |
 | [`grf_catalog.py`](grf_catalog.py) | Catálogo unificado de todos os `*.full.json` (sem caminho fixo): mapeia cada arquivo → GRFs que o têm, com ordem de prioridade e fallback automático quando um GRF tem o arquivo corrompido | `python tools/grf_catalog.py --rebuild` · `python tools/grf_catalog.py <pasta_dos_grfs> <arquivo> [...]` (resolve e mostra de qual GRF veio) |
 | [`pega.py`](pega.py) | Atalho do dia a dia: dado um caminho dentro do GRF, extrai do GRF certo (via catálogo, com fallback e validação de magic) sem precisar saber de onde veio | `python tools/pega.py data\sprite\몬스터\baphomet.spr [--pasta G:/Download] [--para <dir>]` · `--listar data\texture\프론테라` |
 | [`spr_reader.py`](spr_reader.py) | Leitor `.spr` v1.2/v2.0 → imagens paletadas (index 0 = transparente); suporta paleta externa | `from spr_reader import read_spr` · CLI: `python tools/spr_reader.py <in.spr> <out.png> [external.pal]` |
@@ -25,9 +25,9 @@ precisa de extras: `pip install pillow numpy`.
 | Tool | O quê | Uso |
 |---|---|---|
 | [`emotes_gift.py`](emotes_gift.py) | 98 emoticons do kRO (`emotion.spr/.act`) → GIF **lossless** (paleta global exata, timing do campo `speed` do ACT). Saída em `media/emotes/` + legenda | `python tools/emotes_gift.py` |
-| [`../media/_src/render_meme_up_universal.py`](../media/_src/render_meme_up_universal.py) | Gerador universal do meme do Baphomet ("você está atrapalhando meu up"): cabeça, cor de cabelo e piso configuráveis por linha de comando; cada combinação gera um PNG novo sem tocar nos existentes | `python media/_src/render_meme_up_universal.py --listar` · `--head 13..42 --hair 0..7 --floor v1\|prtmaze\|glast\|<caminho.bmp> --out media/x.png` |
+| [`../tools/render_meme_up_universal.py`](../tools/render_meme_up_universal.py) | Gerador universal do meme do Baphomet ("você está atrapalhando meu up"): cabeça, cor de cabelo e piso configuráveis por linha de comando; cada combinação gera um PNG novo sem tocar nos existentes | `python tools/render_meme_up_universal.py --listar` · `--head 13..42 --hair 0..7 --floor v1\|prtmaze\|glast\|<caminho.bmp> --out media/x.png` |
 
-Variantes prontas do mesmo meme (geradores one-shot em `media/_src/`):
+Variantes prontas do mesmo meme (geradores one-shot em `tools/`):
 `render_meme_up.py` (v1, piso procedural), `render_meme_up_v2.py` (v2 das 3
 cenas, cabeça 35/cabelo 6), `render_meme_up_prtmaze.py` (piso real do
 Prontera Maze) e `render_meme_up_glast.py` (piso de Glast Heim resgatado).
@@ -58,7 +58,7 @@ O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
 
 ## Scripts históricos (one-shot — os GRFs de Downloads foram apagados)
 
-São o registro de **como** os JSONs de `media/_src/grf_index/` nasceram;
+São o registro de **como** os JSONs de `tools/data/grf_index/` nasceram;
 só rodam de novo se você recriar os GRFs/pastas de referência.
 
 | Tool | O quê |
@@ -70,7 +70,7 @@ só rodam de novo se você recriar os GRFs/pastas de referência.
 
 ## Convenções do ecossistema
 
-- **Índices** (`media/_src/grf_index/`, commitados com `-f`, incluindo os
+- **Índices** (`tools/data/grf_index/`, commitados com `-f`, incluindo os
   `.full.json` e o `catalog.json`):
   leves: `nome cp949 unicode → [srcpos, srclen, saligned, declen, ftype]`;
   full: mesmo registro + snapshots de tabela e stats por extensão/pasta;

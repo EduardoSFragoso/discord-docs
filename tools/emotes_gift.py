@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 from act_reader import read_act          # noqa: E402
 from spr_reader import read_spr          # noqa: E402
 
-SRC = os.path.normpath(os.path.join(HERE, "..", "media", "_src", "emotes"))
+SRC = os.path.normpath(os.path.join(HERE, "data", "emotes"))
 OUT = os.path.normpath(os.path.join(HERE, "..", "media", "emotes"))
 os.makedirs(OUT, exist_ok=True)
 
