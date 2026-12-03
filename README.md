@@ -86,6 +86,11 @@ import sys; sys.path.insert(0, "tools")
 from act_reader import read_act, render_frame, export_action
 ```
 
+> Compondo corpo + capa/asa (`로브`)? O z-order depende da direção: **de
+> frente** a capa vai **atrás** do corpo; **de costas** (`ai=4`) ela fica
+> **na frente** (entre câmera e personagem). Detalhes em
+> `tools/README.md` → "Composição com capa/robe e z-order".
+
 ### 2.4 Consertar nomes mojibake de pastas extraídas
 
 ```bash
