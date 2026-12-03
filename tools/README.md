@@ -56,6 +56,31 @@ O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
     borda direita do conteúdo — ambas quebram a heurística, por isso têm
     valor manual.
 
+### Composição com capa/robe (`로브`) e z-order
+
+- Jobs 3rd/4th (ex. `elemetal_master`, com typo no GRF) seguem a estrutura
+  clássica: corpo em `data\sprite\인간족\몸통\{남|여}\{job}_{gen}.spr`,
+  paletas de roupa em `data\palette\몸\{job}_{gen}_{0..7}.pal` e cabeça em
+  `data\sprite\인간족\머리통\{남|여}\{N}_{gen}.spr` + `palette\머리\...`.
+  A pasta nomeada do job (`인간족\{job}\`) guarda só as variantes POR ARMA
+  (`{job}_{gen}_{item_id|arma}.spr` — 책 livro, 롯드 cajado, etc.), que são
+  um actor a mais sobre o mesmo anchor, não o corpo.
+- Capas/asas ficam em `data\sprite\로브\{capa}\{남|여}\{job}_{gen}.spr/.act`
+  (o act da capa tem as mesmas 104 actions do corpo; desenha-se com o
+  mesmo `ai/fi` e o mesmo anchor). Nem toda capa tem variante por job.
+- **Z-order (validado visualmente):** a capa acompanha as costas do
+  personagem, então a ordem de desenho depende da direção:
+  - **De frente** (câmera vê a face — idle `ai=0`): capa **atrás** do
+    corpo — ordem capa → corpo → arma → cabeça. Desenhar por cima
+    "veste" a capa no personagem e cobre o corpo (errado).
+  - **De costas** (câmera vê o verso — idle `ai=4`): capa **na frente** do
+    corpo (entre câmera e personagem) — ordem corpo → arma → cabeça →
+    capa. É ela que mostra o selo/verso da capa e cobre o corpo.
+  - Vistas laterais (`ai=2`/`ai=6`) ficam certas com a capa atrás.
+- Direções do idle: `ai` 0–7 = 8 direções (0 = frente/sul, 4 = costas/
+  norte, 2 e 6 = lados). O frame 0 de cada action pode ser vazio
+  (`spr_index=-1`): use o primeiro frame com sprite real.
+
 ## Scripts históricos (one-shot — os GRFs de Downloads foram apagados)
 
 São o registro de **como** os JSONs de `tools/data/grf_index/` nasceram;
