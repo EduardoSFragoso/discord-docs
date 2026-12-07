@@ -20,6 +20,21 @@
 
 ## Onde estamos (validações fechadas)
 
+- **Capa de asa Demi Freyja na Elemental Master fem montada: offsets
+  corrigidos e aprovados.** Act final em
+  [`variantes-act/act-editor-fix/`](variantes-act/act-editor-fix/) — 8
+  direções com delta próprio sobre o original LatamRO (frente `(1,-50)`,
+  resto na tabela do
+  [acteditor-passo-a-passo.md](variantes-act/acteditor-passo-a-passo.md)).
+  Regra de Z no renderizador do bot: asa **na frente do corpo** em todas as
+  direções, **exceto na frente (a0), onde fica atrás** (o corpo montado é 1
+  sprite único rider+montaria; asa atrás de frente = pontas aparecendo no
+  rabo/lombo; na frente cobriria o peito do rider). Cabeça sempre por cima
+  da asa (`head_pos = anchor_corpo − anchor_cabeça + xy_layer`).
+  Ferramentas: [`tools/corrige_act.py`](tools/corrige_act.py) (patcher de
+  offsets) e [`tools/acteditor-corrigir-asa.cs`](tools/acteditor-corrigir-asa.cs)
+  (Script Runner do ActEditor). Pendente aplicar a mesma lógica nas outras
+  capas (bloody, flower, ice) se precisarem.
 - **Costura cabeça-corpo por âncoras de ACT: resolvida e validada.**
   Fórmula: `head_pos = anchor_corpo − anchor_cabeça + xy_layer`.
   - Pose em pé: TODAS as cabeças (masc. 13/28–42 × paleta 0–8 e fem.

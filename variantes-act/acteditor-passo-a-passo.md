@@ -69,7 +69,9 @@ está deslocado de fábrica. O cliente não corrige nada: o que vem no arquivo
 
 Valores atuais da asa (para referência):
 
-- frente: camada em (1, -62) — deveria estar uns 12–16 px mais baixa
+- frente: camada em (1, -62) — na versão final ficou (1, -50) (12 px mais
+  baixa), mas só funciona com a regra de Z "asa atrás" na frente (ver tabela
+  do estado final no topo deste documento)
 - lado esquerdo: (19, -60) — o desenho da asa em vista lateral é uma "lasca"
   no canto do sprite (imagem 32×48), e está recuando demais pra garupa
 
@@ -102,7 +104,8 @@ camadas** do arquivo. É um "empurrão" que você aplica e depois mede in-game.
    `tools/acteditor-corrigir-asa.cs` (neste repo) e dê Run.
 2. Os valores que importam estão no topo do script — **um par por direção**
    (`DY_FRENTE/DX_FRENTE`, `DY_LADO_W/DX_LADO_W`, `DY_LADO_E/DX_LADO_E`,
-   `DY_COSTAS/DX_COSTAS`; DY positivo desce). Costas validado: dy+12.
+   `DY_COSTAS/DX_COSTAS`; DY positivo desce). Os valores finais de cada
+   direção estão na tabela do topo — rode sempre a partir do act ORIGINAL.
    Troque o número da direção que quer ajustar, rode, `Save As` e me mande
    renderizar. Sempre rode a partir do act original (empurrões somam).
 3. O script é colado **inteiro** na caixa (comandos soltos — o runner já

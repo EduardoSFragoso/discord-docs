@@ -1,27 +1,23 @@
-# Variantes do .act da capa de asa (demi freyja) pra comparação por render
+# Variantes do .act da capa de asa (demi freyja)
 
-O problema (asa deslocada pra baixo/trás em cima da montaria) está nos
-OffsetX/OffsetY das layers do próprio .act autoral — o cliente não espelha
-nada, os offsets já vem "errados" de fábrica. Estas variantes somam
-dy = +8 / +12 / +16 px (dx = 0) em TODAS as camadas de TODOS os actions.
+**✅ Estado final:** o act aprovado está em [`act-editor-fix/`](act-editor-fix/) —
+frente `(1,-50)`, SW `(15,-72)`, W `(19,-60)`, NW `(-9,-69)`, costas `(1,-68)`,
+NE `(10,-69,mirror)`, E `(-19,-60,mirror)`, SE `(-19,-72,mirror)`. O `.spr`
+não foi alterado (é o original de fábrica).
+
+O problema (asa deslocada em cima da montaria) estava nos OffsetX/OffsetY
+das layers do próprio `.act` autoral — o cliente não espelha nada, os
+offsets já vem "errados" de fábrica. Cada direção precisou de um delta
+próprio (tabela original → final no
+[acteditor-passo-a-passo.md](acteditor-passo-a-passo.md)).
 
 **Não há teste in-game** (sem server próprio; editar a GRF do jogo oficial =
-risco de ban). A validação é por render: eu componho corpo riding + asa com
-cada variante e gero painéis PNG pra escolha visual.
+risco de ban). A validação é por render: composição corpo riding + asa +
+cabeça via [`tools/act_reader.py`](../tools/act_reader.py), com a regra de Z
+do renderizador do bot: **asa na frente do corpo em todas as direções,
+exceto na frente (a0), onde fica atrás** (pontas aparecendo no rabo/lombo da
+montaria).
 
-Arquivos (só o .act; o .spr continua o mesmo):
-
-- `demi-freyja-riding__dy+8.act`
-- `demi-freyja-riding__dy+12.act`
-- `demi-freyja-riding__dy+16.act`
-
-## Fluxo
-
-1. Me peça o painel de comparação das variantes (frente + lado + costas).
-2. Você escolhe o dy vencedor (ou pede um valor intermediário).
-3. O act vencedor vira o arquivo final; os renders do bot passam a usá-lo.
-
-Se a vista de LADO continuar deslocada pra frente/trás depois de achar o dy,
-eu corrijo só as direções laterais/diagonais com dx (o patcher aceita
-`--acoes 2,3,4,10,11,12 dx dy` etc. — W e E têm sinais opostos porque as
-direções do act são autorais).
+Para recalibrar a partir do original, use
+[`tools/corrige_act.py`](../tools/corrige_act.py) (deltas por ação) ou o
+script do ActEditor [`tools/acteditor-corrigir-asa.cs`](../tools/acteditor-corrigir-asa.cs).

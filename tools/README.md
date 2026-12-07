@@ -19,6 +19,8 @@ precisa de extras: `pip install pillow numpy`.
 | [`spr_reader.py`](spr_reader.py) | Leitor `.spr` v1.2/v2.0 → imagens paletadas (index 0 = transparente); suporta paleta externa | `from spr_reader import read_spr` · CLI: `python tools/spr_reader.py <in.spr> <out.png> [external.pal]` |
 | [`act_reader.py`](act_reader.py) | Leitor `.act` (todas as versões 2.x, incl. a cauda v2.4/+ das sprites de player) + composição/render de frames e contact sheets | `from act_reader import read_act, render_frame, export_action` |
 | [`fix_names.py`](fix_names.py) | Conserta nomes mojibake de pastas extraídas (cp1252 ↔ euc-kr roundtrip) | `python tools/fix_names.py <pasta>` (dry-run) · `--apply` |
+| [`corrige_act.py`](corrige_act.py) | Patch binário de OffsetX/OffsetY em `.act` (deltas por ação, p/ corrigir capa de asa deslocada na montaria); revalida relendo o arquivo | `python tools/corrige_act.py entrada.act saida.act --acoes 0,1,3 dx dy` (sem `--acoes` aplica em tudo; DY+ desce) |
+| [`acteditor-corrigir-asa.cs`](acteditor-corrigir-asa.cs) | O mesmo ajuste, mas dentro do ActEditor (Script Runner) — fluxo manual do [variantes-act](../variantes-act/acteditor-passo-a-passo.md) | Colar no `Scripts > Script Runner` do ActEditor |
 
 ## Geradores
 
