@@ -21,11 +21,11 @@
 ## Onde estamos (validações fechadas)
 
 - **Capa de asa Demi Freyja na Elemental Master fem montada: offsets
-  corrigidos e aprovados.** Act final em
-  [`variantes-act/act-editor-fix/`](variantes-act/act-editor-fix/) — 8
-  direções com delta próprio sobre o original LatamRO (frente `(1,-50)`,
-  resto na tabela do
-  [acteditor-passo-a-passo.md](variantes-act/acteditor-passo-a-passo.md)).
+  corrigidos e aprovados.** Deltas finais sobre o original LatamRO
+  (frente `(1,-50)`, resto na tabela do
+  [acteditor-passo-a-passo.md](variantes-act/acteditor-passo-a-passo.md)),
+  regeneráveis com [`tools/corrige_act.py`](tools/corrige_act.py) — o act
+  buildado não fica versionado (limpeza de 2026-06).
   Regra de Z no renderizador do bot: asa **na frente do corpo** em todas as
   direções, **exceto na frente (a0), onde fica atrás** (o corpo montado é 1
   sprite único rider+montaria; asa atrás de frente = pontas aparecendo no
@@ -61,10 +61,10 @@
 > Teste em `C:\RO-stock` (kRO 2022 com NEMO) contra rAthena + MariaDB
 > locais. **Baseline aprovado em 2026-06**: a asa Demi Freyja (act
 > original) renderiza in-game em todas as rotações, montada e desmontada,
-> e no char-select/Alt+Q. Os prints do baseline comparam com as variantes
-> commitadas em [`variantes-act/`](variantes-act/).
+> e no char-select/Alt+Q.
 >
-> **Validar o act-editor-fix in-game foi considerado desnecessário** — o
+> **Testar a variante corrigida (deltas do act-editor) in-game foi
+> considerado desnecessário** — o
 > baseline in-game já prova a cadeia de carregamento, e o ajuste fino de
 > offsets é validado por render (bot). Passo futuro registrado: sprite
 > de montaria em que a asa não apareça renderizada por trás da montaria

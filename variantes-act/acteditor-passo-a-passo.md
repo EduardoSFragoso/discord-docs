@@ -1,7 +1,8 @@
 # Passo-a-passo: corrigir a asa da capa riding no ActEditor (manual)
 
 > **✅ ESTADO FINAL (2025) — valores já aplicados e aprovados.**
-> O act definitivo é `variantes-act/act-editor-fix/elemetal_master_riding_여.act`.
+> O act buildado com esses valores não fica mais versionado (limpeza de
+> 2026-06; regenere com `tools/corrige_act.py` a partir do act original).
 > Offsets por direção (frame 0; iguais nos 24 frames de cada ação):
 >
 > | direção | original LatamRO | final | delta |

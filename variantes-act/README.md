@@ -1,9 +1,16 @@
 # Variantes do .act da capa de asa (demi freyja)
 
-**✅ Estado final:** o act aprovado está em [`act-editor-fix/`](act-editor-fix/) —
-frente `(1,-50)`, SW `(15,-72)`, W `(19,-60)`, NW `(-9,-69)`, costas `(1,-68)`,
-NE `(10,-69,mirror)`, E `(-19,-60,mirror)`, SE `(-19,-72,mirror)`. O `.spr`
-não foi alterado (é o original de fábrica).
+**✅ Estado final:** os deltas aprovados, por direção, são frente `(1,-50)`,
+SW `(15,-72)`, W `(19,-60)`, NW `(-9,-69)`, costas `(1,-68)`, NE
+`(10,-69,mirror)`, E `(-19,-60,mirror)`, SE `(-19,-72,mirror)`. O `.spr`
+não é alterado (é o original de fábrica).
+
+O act buildado com esses offsets não fica mais versionado (limpeza de
+2026-06; recuperável no histórico do git): regenere com
+[`tools/corrige_act.py`](../tools/corrige_act.py) a partir do act original,
+aplicando a tabela de deltas do
+[acteditor-passo-a-passo.md](acteditor-passo-a-passo.md) — ou pelo script
+do ActEditor [`tools/acteditor-corrigir-asa.cs`](../tools/acteditor-corrigir-asa.cs).
 
 O problema (asa deslocada em cima da montaria) estava nos OffsetX/OffsetY
 das layers do próprio `.act` autoral — o cliente não espelha nada, os
