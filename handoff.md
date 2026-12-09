@@ -185,6 +185,19 @@
   íntegras (258 mapeado) — não é asset nem tabela faltando. Não é patch
   WARP: nenhum patch de robe/QoL 2026 no manifest (checado no `.epi`).
   View > 128 não é limite (oficial usa 258 e 302).
+- **Teste do observador (2026-12-09) fechou a questão**: com o par
+  `¾Ç¼®\c_demi_freyja_wing.*` removido, um **segundo client assistindo**
+  o primeiro equipar o 30000 **vê a asa renderizar in-world** (via robe
+  258, caminho `·Îºê` — o observador só recebe `LOOK_ROBE`, sem ID de
+  item). Ou seja: o desenho de robe in-world **funciona para outros
+  players**; o lookup `¾Ç¼®\<identifiedResourceName>` é específico do
+  **fluxo de self-equip** (client resolve o item equipado no iteminfo e
+  pede sprite de acessório — LGN Bot confirmou que o rAthena stock não
+  manda nada apontando pra `¾Ç¼®`: o canal de robe só carrega o View).
+  Consequência prática: garment precisa do par em `¾Ç¼®\` para **quem
+  equipa** (senão popup "Cannot Find File"), mas renderiza para os
+  demais via robe mesmo sem ele. Headgears oficiais moram em
+  `¾Ç¼®»ç¸®\³²|¿©\` com prefixo de gênero — forma de caminho diferente.
 - **Armadilha nova de mojibake**: a árvore de texturas do `data.grf` do
   WarpGate tem uma cópia com nome corrompido (`¯ÀúÀÎÅÍÆäÀÌ½º\` na raiz,
   byte inicial deslocado) — ícones/collections de vários itens oficiais
