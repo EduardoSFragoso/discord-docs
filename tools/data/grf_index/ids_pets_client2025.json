@@ -1,0 +1,410 @@
+{
+ "1002": {
+  "sprite": "poring"
+ },
+ "1004": {
+  "sprite": "Hornet"
+ },
+ "1005": {
+  "sprite": "FARMILIAR"
+ },
+ "1010": {
+  "sprite": "wilow"
+ },
+ "1011": {
+  "sprite": "chonchon"
+ },
+ "1014": {
+  "sprite": "spore"
+ },
+ "1019": {
+  "sprite": "pecopeco"
+ },
+ "1023": {
+  "sprite": "ork_warrior"
+ },
+ "1026": {
+  "sprite": "munak"
+ },
+ "1029": {
+  "sprite": "isis"
+ },
+ "1031": {
+  "sprite": "poporing"
+ },
+ "1035": {
+  "sprite": "hunter_fly"
+ },
+ "1040": {
+  "sprite": "GOLEM"
+ },
+ "1041": {
+  "sprite": "mummy"
+ },
+ "1042": {
+  "sprite": "steel_chonchon"
+ },
+ "1049": {
+  "sprite": "picky"
+ },
+ "1052": {
+  "sprite": "rocker"
+ },
+ "1056": {
+  "sprite": "smokie"
+ },
+ "1057": {
+  "sprite": "yoyo"
+ },
+ "1058": {
+  "sprite": "metaller"
+ },
+ "1063": {
+  "sprite": "lunatic"
+ },
+ "1077": {
+  "sprite": "poison_spore"
+ },
+ "1090": {
+  "sprite": "mastering"
+ },
+ "1096": {
+  "sprite": "angeling"
+ },
+ "1101": {
+  "sprite": "baphomet_j"
+ },
+ "1106": {
+  "sprite": "DESERT_WOLF"
+ },
+ "1107": {
+  "sprite": "desert_wolf_babe"
+ },
+ "1109": {
+  "sprite": "deviruchi"
+ },
+ "1110": {
+  "sprite": "dokebi"
+ },
+ "1113": {
+  "sprite": "drops"
+ },
+ "1122": {
+  "sprite": "goblin_1"
+ },
+ "1123": {
+  "sprite": "goblin_2"
+ },
+ "1125": {
+  "sprite": "goblin_4"
+ },
+ "1143": {
+  "sprite": "MARIONETTE"
+ },
+ "1148": {
+  "sprite": "MEDUSA"
+ },
+ "1155": {
+  "sprite": "petit"
+ },
+ "1166": {
+  "sprite": "savage"
+ },
+ "1167": {
+  "sprite": "savage_babe"
+ },
+ "1170": {
+  "sprite": "sohee"
+ },
+ "1179": {
+  "sprite": "WHISPER"
+ },
+ "1180": {
+  "sprite": "nine_tail"
+ },
+ "1188": {
+  "sprite": "bon_gun"
+ },
+ "1198": {
+  "sprite": "DARK_PRIEST"
+ },
+ "1200": {
+  "sprite": "zherlthsh"
+ },
+ "1208": {
+  "sprite": "wander_man"
+ },
+ "1213": {
+  "sprite": "high_orc"
+ },
+ "1214": {
+  "sprite": "choco"
+ },
+ "1242": {
+  "sprite": "MARIN"
+ },
+ "1245": {
+  "sprite": "gobline_xmas"
+ },
+ "1269": {
+  "sprite": "Clock"
+ },
+ "1275": {
+  "sprite": "alice"
+ },
+ "1297": {
+  "sprite": "ancient_mummy"
+ },
+ "1299": {
+  "sprite": "GOBLIN_LEADER"
+ },
+ "1301": {
+  "sprite": "am_mut"
+ },
+ "1307": {
+  "sprite": "cat_o_nine_tail"
+ },
+ "1369": {
+  "sprite": "grand_peco"
+ },
+ "1370": {
+  "sprite": "SUCCUBUS"
+ },
+ "1374": {
+  "sprite": "INCUBUS"
+ },
+ "1379": {
+  "sprite": "NIGHTMARE_TERROR"
+ },
+ "1382": {
+  "sprite": "diabolic"
+ },
+ "1385": {
+  "sprite": "deleter_"
+ },
+ "1401": {
+  "sprite": "SHINOBI"
+ },
+ "1404": {
+  "sprite": "MIYABI_NINGYO"
+ },
+ "1416": {
+  "sprite": "WICKED_NYMPH"
+ },
+ "1495": {
+  "sprite": "STONE_SHOOTER"
+ },
+ "1504": {
+  "sprite": "DULLAHAN"
+ },
+ "1505": {
+  "sprite": "LOLI_RURI"
+ },
+ "1506": {
+  "sprite": "DISGUISE"
+ },
+ "1510": {
+  "sprite": "HYLOZOIST"
+ },
+ "1512": {
+  "sprite": "hyegun"
+ },
+ "1513": {
+  "sprite": "CIVIL_SERVANT"
+ },
+ "1519": {
+  "sprite": "CHUNG_E"
+ },
+ "1586": {
+  "sprite": "LEAF_CAT"
+ },
+ "1622": {
+  "sprite": "teddy_bear"
+ },
+ "1630": {
+  "sprite": "BACSOJIN_"
+ },
+ "1631": {
+  "sprite": "CHUNG_E"
+ },
+ "1632": {
+  "sprite": "gremlin"
+ },
+ "1735": {
+  "sprite": "ALICEL"
+ },
+ "1736": {
+  "sprite": "ALIOT"
+ },
+ "1737": {
+  "sprite": "ALIZA"
+ },
+ "1754": {
+  "sprite": "SKEGGIOLD"
+ },
+ "1773": {
+  "sprite": "hodremlin"
+ },
+ "1782": {
+  "sprite": "roween"
+ },
+ "1815": {
+  "sprite": "event_ricecake"
+ },
+ "1837": {
+  "sprite": "IMP"
+ },
+ "1879": {
+  "sprite": "ECLIPSE_P"
+ },
+ "1963": {
+  "sprite": "P_CHUNG_E"
+ },
+ "20373": {
+  "sprite": "nightmare_terror_mj"
+ },
+ "20420": {
+  "sprite": "wander_man_mj"
+ },
+ "20423": {
+  "sprite": "bacsojin2"
+ },
+ "20424": {
+  "sprite": "moonlight"
+ },
+ "20425": {
+  "sprite": "phreeoni"
+ },
+ "20525": {
+  "sprite": "ILL_BAPHOMET_J"
+ },
+ "20571": {
+  "sprite": "ORK_HERO2"
+ },
+ "20619": {
+  "sprite": "gloomundernight2"
+ },
+ "20696": {
+  "sprite": "child_admin_b"
+ },
+ "20697": {
+  "sprite": "child_admin_a"
+ },
+ "21089": {
+  "sprite": "WANDERING_DUCK"
+ },
+ "21290": {
+  "sprite": "pet_kiel"
+ },
+ "21502": {
+  "sprite": "BAPHOMET2"
+ },
+ "21630": {
+  "sprite": "WILD_ROSE3"
+ },
+ "21631": {
+  "sprite": "BLUEMOON_LOLI_RURI2"
+ },
+ "21965": {
+  "sprite": "ep20_copo"
+ },
+ "21966": {
+  "sprite": "ep20_icewind1"
+ },
+ "21967": {
+  "sprite": "ep20_icewind2"
+ },
+ "2200": {
+  "sprite": "J_TAINI"
+ },
+ "2210": {
+  "sprite": "JT_XMAS_LUNATIC"
+ },
+ "22185": {
+  "sprite": "DARK_LORD2"
+ },
+ "22299": {
+  "sprite": "VR_CHAO"
+ },
+ "22318": {
+  "sprite": "ep21_iceseahorse"
+ },
+ "22381": {
+  "sprite": "CLB_SS_FC"
+ },
+ "22382": {
+  "sprite": "CLB_SS_TZ"
+ },
+ "22405": {
+  "sprite": "MISTRESS2"
+ },
+ "22406": {
+  "sprite": "GIANT_HONET"
+ },
+ "22504": {
+  "sprite": "C_Tower_Manager"
+ },
+ "22505": {
+  "sprite": "ANGELGOLT"
+ },
+ "22506": {
+  "sprite": "TIMEHOLDER2"
+ },
+ "22687": {
+  "sprite": "CH2_LOGIDOGI"
+ },
+ "22768": {
+  "sprite": "XM_MARIONETTE2"
+ },
+ "22769": {
+  "sprite": "XM_HYLOZOIST2"
+ },
+ "22770": {
+  "sprite": "XM_CELINE_KIMI3"
+ },
+ "23000": {
+  "sprite": "DARK_ILLUSION2"
+ },
+ "2313": {
+  "sprite": "TIKBALANG"
+ },
+ "2336": {
+  "sprite": "DOMOVOI"
+ },
+ "2398": {
+  "sprite": "LITTLE_PORING"
+ },
+ "2995": {
+  "sprite": "xm_teddy_bear"
+ },
+ "3023": {
+  "sprite": "FIRE_GOLEM"
+ },
+ "3261": {
+  "sprite": "BLUE_UNICORN"
+ },
+ "3495": {
+  "sprite": "dr_eggring"
+ },
+ "3496": {
+  "sprite": "dr_lunatic"
+ },
+ "3636": {
+  "sprite": "LITTLE_ISIS"
+ },
+ "3669": {
+  "sprite": "diabolic2"
+ },
+ "3670": {
+  "sprite": "deleter_2"
+ },
+ "3731": {
+  "sprite": "scatleton"
+ },
+ "3790": {
+  "sprite": "sweets_drops"
+ },
+ "3971": {
+  "sprite": "skelion"
+ }
+}

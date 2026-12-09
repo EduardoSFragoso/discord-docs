@@ -250,15 +250,168 @@ def _chave_num(kv):
     return (0, float(k)) if isinstance(k, (int, float)) else (1, str(k))
 
 
+# ---------------------------------------------------------------------------
+# Fontes soltas (overrides em fonte Lua — é o que o client usa de verdade,
+# por cima dos lubs do GRF): SystemEN\LuaFiles514\itemInfo.lua (ROenglishRE,
+# `tbl = { [id] = {...} }`), itemInfo_C.lua (tbl_custom/tbl_override),
+# petinfo.lub (PetNameTable) e pcjobname.lub (PCJobNameTable).
+
+import re
+
+RE_ID = re.compile(r'^\s*\[(\d+)\]\s*=\s*\{')
+RE_FIM = re.compile(r'^\s*\},?\s*$')
+RE_CAMPO = re.compile(r'^\s*([A-Za-z_]+)\s*=\s*("((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?))\s*,?\s*$')
+RE_TABELA = re.compile(r'^\s*([A-Za-z_]\w*)\s*=\s*\{\s*$')
+RE_PAR = re.compile(r'^\s*\[([A-Za-z_0-9\.]+)\]\s*=\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$')
+
+CAMPOS_ITENS = ('identifiedDisplayName', 'identifiedResourceName',
+                'unidentifiedDisplayName', 'unidentifiedResourceName',
+                'ClassNum', 'slotCount')
+
+
+def extrai_itens_fonte(caminho):
+    """Extrai [id] = { campos } de um itemInfo.lua/itemInfo_C.lua em fonte.
+
+    Retorna dict nome_da_tabela -> {id_int: {campos escalares}}. Só guarda
+    os campos de CAMPOS_ITENS (nomes/sprites/view); descrições ficam de fora
+    porque são longas e o índice é de ids.
+    """
+    tabelas = {}
+    tabela = None
+    id_atual = None
+    campos = None
+    # ROenglishRE vem em cp949 (nomes de sprite coreanos) com bytes soltos
+    # de outras encodes; 'replace' so degrada descricao (que descartamos)
+    with open(caminho, encoding='cp949', errors='replace') as f:
+        for linha in f:
+            if tabela is None:
+                m = RE_TABELA.match(linha)
+                if m:
+                    tabela = m.group(1)
+                    tabelas.setdefault(tabela, {})
+                continue
+            m = RE_ID.match(linha)
+            if m:
+                id_atual = int(m.group(1))
+                campos = {}
+                continue
+            if id_atual is not None:
+                mf = RE_CAMPO.match(linha)
+                if mf and mf.group(1) in CAMPOS_ITENS:
+                    if mf.group(3) is not None:
+                        campos[mf.group(1)] = mf.group(3)
+                    elif mf.group(4) is not None:
+                        v = float(mf.group(4))
+                        campos[mf.group(1)] = int(v) if v == int(v) else v
+                    continue
+                if RE_FIM.match(linha):
+                    tabelas[tabela][id_atual] = campos
+                    id_atual, campos = None, None
+                    continue
+                if linha.strip().startswith('}'):
+                    if campos:
+                        tabelas[tabela][id_atual] = campos
+                    id_atual, campos = None, None
+                    tabela = None
+    return tabelas
+
+
+def extrai_pares_fonte(caminho, nome_tabela):
+    """Extrai `[chave] = "valor"` de uma tabela de um lub/lua em fonte.
+
+    Chaves viram strings cruas (ex.: 'jobtbl.JT_PORING'); quem resolve
+    constantes é o chamador.
+    """
+    pares = {}
+    dentro = False
+    with open(caminho, encoding='cp949', errors='replace') as f:
+        for linha in f:
+            if not dentro:
+                dentro = bool(RE_TABELA.match(linha) and
+                              linha.split('=')[0].strip() == nome_tabela)
+                continue
+            if linha.strip().startswith('}'):
+                break
+            m = RE_PAR.match(linha)
+            if m:
+                pares[m.group(1)] = m.group(2)
+    return pares
+
+
+def _const_para_id(indice):
+    """De um índice id->{const,pasta} tira const->id."""
+    return {v.get('const'): int(k) for k, v in indice.items() if v.get('const')}
+
+
+def aplica_overrides_soltos(grf, pasta_jogo, tabelas):
+    """Sobrepõe os índices com as fontes soltas que o client usa de verdade.
+
+    - itens: SystemEN\\LuaFiles514\\itemInfo.lua (+ itemInfo_C.lua:
+      tbl_override sobrescreve, tbl_custom só acrescenta) — se existirem;
+      senão mantém o iteminfo.lub do GRF.
+    - pets: petinfo.lub solto (PetNameTable via consts jobtbl do índice
+      de npcs_mobs).
+    - jobs: pcjobname.lub solto (PCJobNameTable via consts JOBID) vira o
+      campo 'nome' de cada job.
+    """
+    itens_fonte = os.path.join(pasta_jogo, 'SystemEN', 'LuaFiles514', 'itemInfo.lua')
+    if os.path.isfile(itens_fonte):
+        tabs = extrai_itens_fonte(itens_fonte)
+        itens = dict(tabs.get('tbl', {}))
+        c_info = os.path.join(os.path.dirname(itens_fonte), '..', 'itemInfo_C.lua')
+        c_info = os.path.normpath(c_info)
+        if os.path.isfile(c_info):
+            tabs_c = extrai_itens_fonte(c_info)
+            for id_item, campos in tabs_c.get('tbl_override', {}).items():
+                itens[id_item] = {**(itens.get(id_item, {})), **campos}
+            for id_item, campos in tabs_c.get('tbl_custom', {}).items():
+                itens.setdefault(id_item, campos)
+        tabelas['itens'] = {str(k): v for k, v in sorted(itens.items(),
+                                                          key=_chave_num)
+                            if isinstance(v, dict) and v}
+
+    datainfo_solto = os.path.join(pasta_jogo, 'data', 'luafiles514',
+                                  'lua files', 'datainfo')
+    pet_lub = os.path.join(datainfo_solto, 'petinfo.lub')
+    if os.path.isfile(pet_lub):
+        pares = extrai_pares_fonte(pet_lub, 'PetNameTable')
+        consts = _const_para_id(tabelas.get('npcs_mobs', {}))
+        pets = {}
+        for chave, valor in pares.items():
+            parte = chave.split('.')[-1]
+            if parte in consts:
+                pets[str(consts[parte])] = {'sprite': valor}
+        tabelas['pets'] = {str(k): v for k, v in sorted(pets.items(),
+                                                         key=_chave_num)}
+
+    job_lub = os.path.join(datainfo_solto, 'pcjobname.lub')
+    if os.path.isfile(job_lub):
+        pares = extrai_pares_fonte(job_lub, 'PCJobNameTable')
+        consts = _const_para_id(tabelas.get('jobs', {}))
+        for chave, valor in pares.items():
+            parte = chave.split('.')[-1]
+            if parte in consts:
+                registro = tabelas['jobs'].get(str(consts[parte]))
+                if isinstance(registro, dict):
+                    registro['nome'] = valor
+    return tabelas
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('grf')
     ap.add_argument('pasta_saida')
+    ap.add_argument('--pasta-jogo', default=None,
+                    help='pasta do client (com SystemEN/ e data/); aplica os '
+                         'overrides soltos que o client usa de verdade '
+                         '(SystemEN itemInfo, petinfo, pcjobname)')
     args = ap.parse_args()
     os.makedirs(args.pasta_saida, exist_ok=True)
     grf = Grf(args.grf)
     tag = 'client2025' if 'WarpGate' in args.grf or 'warp' in args.grf.lower() else 'client'
     tabelas = extrair_tudo(grf)
+    if args.pasta_jogo:
+        tabelas = aplica_overrides_soltos(grf, args.pasta_jogo, tabelas)
     for nome, dados in tabelas.items():
         saida = os.path.join(args.pasta_saida, f'ids_{nome}_{tag}.json')
         with open(saida, 'w', encoding='utf-8') as f:

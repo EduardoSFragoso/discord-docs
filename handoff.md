@@ -145,15 +145,27 @@
   a armadilha do mojibake e o guia em
   `https://legacygamers.net/paste/e1a6fbf30cbc`).
 - **Índices do client 2025**: `tools/client_ids.py` gerou
-  `tools/data/grf_index/ids_{jobs,headgears,armas,robes,npcs_mobs,itens}_client2025.json`
-  (jobs 3945, headgears 2944, armas 103, robes 342 — incluindo o 258 —,
-  npcs 5757, **itens 9647** do `iteminfo.lub` com
-  `ClassNum` = viewid de arma/headgear e `slotCount`; descrições podadas
-  de propósito). Não existem tabelas de id para pets (`petidentity.lub`
-  não está nesse GRF), homunculus/mercenary/elementals, nem montarias
-  (montaria = variante `_riding` do job, já coberta pelos ids de jobs);
-  `shadowtable.lub` é `ShadowFactorTable` (fator visual), não ids.
-  Hat effects (`hateffectinfo\*.lub`) não extraídos — passo futuro.
+  `tools/data/grf_index/ids_{jobs,headgears,armas,robes,npcs_mobs,itens,pets}_client2025.json`
+  (jobs 3945 com `nome` do pcjobname, headgears 2944, armas 103, robes 342
+  — incluindo o 258 —, npcs 5757, **itens 27408** do
+  `SystemEN\LuaFiles514\itemInfo.lua` (fonte ROenglishRE, cp949 — o banco
+  real do client, mais novo que o `iteminfo.lub` do GRF; com
+  `--pasta-jogo` o tool usa ele + `itemInfo_C.lua` automaticamente) e
+  pets 136 do `petinfo.lub` solto). **O iteminfo.lub do GRF sozinho mente
+  sobre ids livres** (29001, ex., é o "Neev of INT" no itemInfo.lua).
+  Não existem tabelas de id para homunculus/mercenary/elementals nem
+  montarias (montaria = variante `_riding` do job); `shadowtable.lub` é
+  `ShadowFactorTable` (fator visual), não ids. Hat effects
+  (`hateffectinfo\*.lub`) não extraídos — passo futuro.
+- **Item custom (parte 2)**: item próprio no lugar do Hood stopgap —
+  id **30000** (livre no client e no rAthena; 29001 colidia com o kRO),
+  AegisName `Asa_Demi_Freyja`, View 258, no `db/import/item_db.yml` do
+  rAthena (gitignored). Lado client: `SystemEN\itemInfo_C.lua`
+  (`tbl_custom[30000]` — mecanismo oficial, patch `CustomItemInfoLub`
+  do perfil recomendado aponta pro `SystemEN\itemInfo.lua`) e ícone
+  oficial `c_demi_freyja_wing.bmp` solto em
+  `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½º\item\`. Equips sem entrada no iteminfo
+  mostram nome de outro item e **crasham ao equipar**.
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado.
   Fonte pequena também pendente (patch de fonte do WARP0716).
