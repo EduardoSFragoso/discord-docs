@@ -63,6 +63,13 @@
 > original) renderiza in-game em todas as rotações, montada e desmontada,
 > e no char-select/Alt+Q. Os prints do baseline comparam com as variantes
 > commitadas em [`variantes-act/`](variantes-act/).
+>
+> **Validar o act-editor-fix in-game foi considerado desnecessário** — o
+> baseline in-game já prova a cadeia de carregamento, e o ajuste fino de
+> offsets é validado por render (bot). Passo futuro registrado: sprite
+> de montaria em que a asa não apareça renderizada por trás da montaria
+> (hoje, no riding, as pontas aparecem no rabo/lombo quando a asa fica
+> atrás do corpo).
 
 - **Pasta `data/` funciona** com NEMO patch 35 (Read Data Folder First) +
   **patch 44 (Translate Client) DESMARCADO**. Caminhos coreanos precisam

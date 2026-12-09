@@ -11,12 +11,15 @@ offsets já vem "errados" de fábrica. Cada direção precisou de um delta
 próprio (tabela original → final no
 [acteditor-passo-a-passo.md](acteditor-passo-a-passo.md)).
 
-**Não há teste in-game** (sem server próprio; editar a GRF do jogo oficial =
-risco de ban). A validação é por render: composição corpo riding + asa +
+**Validação:** o baseline in-game (client kRO 2022 local, act original)
+foi aprovado — a cadeia de carregamento funciona montada e desmontada.
+Testar esta variante corrigida in-game foi considerado desnecessário: a
+validação fina de offsets é por render, composição corpo riding + asa +
 cabeça via [`tools/act_reader.py`](../tools/act_reader.py), com a regra de Z
 do renderizador do bot: **asa na frente do corpo em todas as direções,
 exceto na frente (a0), onde fica atrás** (pontas aparecendo no rabo/lombo da
-montaria).
+montaria). Passo futuro: sprite de montaria em que a asa não apareça por
+trás da montaria.
 
 Para recalibrar a partir do original, use
 [`tools/corrige_act.py`](../tools/corrige_act.py) (deltas por ação) ou o
