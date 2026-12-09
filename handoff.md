@@ -103,7 +103,7 @@
 
 ## Client 2025 (WarpGate) — asa Demi Freyja nativa via robe 258 (fechado)
 
-> Setup: client `G:\WarpGate` (Ragexe 2025-07-16, patcheado com o perfil
+> Setup: client local (Ragexe 2025-07-16, patcheado com o perfil
 > recomendado do WARP0716) contra rAthena com PACKETVER 20250716.
 > **Aprovado em 2026-12**: asa Demi Freyja renderiza in-game e no
 > char-select com o robe **258** (`ROBE_C_Demi_Freyja_Wing`).
@@ -122,9 +122,9 @@
   shipou o LUB sem os sprites (LUB mais novo que os arquivos): a tabela
   tem `ROBE_C_Demi_Freyja_Wing`, a pasta `c_demi_freyja_wing` não existe
   no GRF. A pasta oficial completa (708 arquivos, todos os jobs, `남`/`여`,
-  com `_riding`) está no `official_decoded.grf` (e no `G:\Ragnarok\data.grf`).
+  com `_riding`) está no `official_decoded.grf`.
 - **Solução aplicada**: extrair `data\sprite\로브\c_demi_freyja_wing\`
-  inteira do `official_decoded.grf` para `G:\WarpGate\data\` e apontar o
+  inteira do `official_decoded.grf` para a pasta `data\` do client e apontar o
   item de teste (Hood, id 2501 no `db/import/item_db.yml` do rAthena —
   gitignored) para `View: 258`. Nada sobrescreve mais o Raguel 56; o
   `DATA.INI` voltou a ser só `1=data.grf` e o `asa_teste.grf` ficou
@@ -163,7 +163,7 @@
   `db/import/item_db.yml` do rAthena (gitignored) → equipa na aba
   **Costume**. Lado client: `SystemEN\itemInfo_C.lua`
   (`tbl_custom[30000]`, `costume = true` — patch `CustomItemInfoLub`)
-  e, soltos em `G:\WarpGate\data\`:
+  e, soltos na pasta `data\` do client:
   `texture\À¯ÀúÀÎÅÍÆäÀÌ½º\item\`+`collection\c_demi_freyja_wing.bmp`
   (ícone), `sprite\¾ÆÀÌÅÛ\c_demi_freyja_wing.spr/.act` (drop, extraído
   do official) e `sprite\¾Ç¼®\c_demi_freyja_wing.spr/.act` (render

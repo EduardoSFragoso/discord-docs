@@ -164,9 +164,9 @@ cabeça) e/ou teste in-game em server local.
 
 ## 3. Servidor de jogo (WarpGate + rAthena)
 
-Setup em produção caseira: client `G:\WarpGate` (Ragexe 2025-07-16
+Setup em produção caseira: client local (Ragexe 2025-07-16
 patcheado com o perfil recomendado do WARP0716) contra rAthena local
-(`C:\Users\<usuario>\Documents\Projects\rathena`, PACKETVER 20250716).
+(PACKETVER 20250716). Abaixo, `<client>` = pasta do jogo (ex.: `G:\WarpGate`).
 
 ### Subir o servidor
 
@@ -178,9 +178,9 @@ patcheado com o perfil recomendado do WARP0716) contra rAthena local
    Binários em `rathena/*.exe` já compilados (CMake; logs de build em
    `build_log*.txt`). Rodar de dentro da sessão do agente **não**:
    os processos morrem quando o app reinicia — use sempre o `.bat`.
-3. **Client**: `G:\WarpGate\2025-07-16_Ragexe_175220998_clientinfo_patched.exe`.
+3. **Client**: `<client>\2025-07-16_Ragexe_175220998_clientinfo_patched.exe`.
    O `DATA.INI` aponta só para `data.grf`; customizações vão como arquivos
-   soltos em `G:\WarpGate\data\` (o patch `DataFolderFirst` do WARP lê a
+   soltos em `<client>\data\` (o patch `DataFolderFirst` do WARP lê a
    pasta antes do GRF).
 
 ### Ordem de diagnóstico quando "não conecta"
@@ -195,10 +195,10 @@ recompilados e ninguém subiu os servers.
 | O quê | Onde |
 |---|---|
 | Itens novos (server) | `rathena\db\import\item_db.yml` (gitignored) |
-| Nomes/sprites de item (client) | `G:\WarpGate\SystemEN\itemInfo_C.lua` (`tbl_custom`) |
-| Sprites/ícones soltos | `G:\WarpGate\data\` (nomes coreanos em **mojibake cp949→cp1252**) |
-| Manifest de patches WARP | `G:\Download\WARP0716\Outputs\<exe>_patched.epi` |
-| Sprites da asa custom | `G:\WarpGate\data\sprite\·Îºê\c_demi_freyja_wing\` (robe/char-select), `...\¾Ç¼®\c_demi_freyja_wing.spr/.act` (render in-game), `...\¾ÆÀÌÅÛ\` (sprite de drop) |
+| Nomes/sprites de item (client) | `<client>\SystemEN\itemInfo_C.lua` (`tbl_custom`) |
+| Sprites/ícones soltos | `<client>\data\` (nomes coreanos em **mojibake cp949→cp1252**) |
+| Manifest de patches WARP | `<pasta do WARP0716>\Outputs\<exe>_patched.epi` |
+| Sprites da asa custom | `<client>\data\sprite\·Îºê\c_demi_freyja_wing\` (robe/char-select), `...\¾Ç¼®\c_demi_freyja_wing.spr/.act` (render in-game), `...\¾ÆÀÌÅÛ\` (sprite de drop) |
 
 Detalhes, mecanismos descobertos e armadilhas: [handoff.md](handoff.md).
 
