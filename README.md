@@ -204,6 +204,8 @@ Tudo que o projeto usou de verdade ou se baseou. Links de consumo pontual
 | [ActEditor](https://github.com/Tokeiburu/ActEditor) (Tokeiburu) | Editor de ACT com Script Runner (C# embutido) | fluxo manual de capas — [acteditor-tutorial.md](acteditor-tutorial.md), `tools/acteditor-corrigir-asa.cs` |
 | [Doc do ActEditor](https://github.com/Tokeiburu/ActEditor/tree/main/doc) | `Methods.html` e `ScriptGuide.html`, referência do Script Runner | idem |
 | [WARPGATE](https://warp.legacygamers.net/) | Instalador/updater de client kRO: 5 mirrors em paralelo, manifest assinado, tradução EN (ROenglishRE) e patch set WARP0716 integrados | candidato a reaproveitar o ambiente de teste in-game (client kRO stock) |
+| [WARP0716 (CrazyBebop)](https://github.com/CrazyBebop/WARP0716) | 280 patches para o client kRO 2025-07-16 (37 recomendados), com guias de conteúdo custom (Custom Jobs/Shields/Homunculi) e DataFolderFirst/multi-GRF; ativo, virará LGN-WARP | o patcher do client de teste no WarpGate |
+| [Neo-Mind/WARP](https://github.com/Neo-Mind/WARP) | O motor original de patches (Qt + scripts JS) — **arquivo histórico**: sem updates há ~2 anos, mas é o motor que o WARP0716 usa hoje; será substituído pelo LGN-WARP no "Part 3" | precedente histórico do WARP0716 |
 
 ### Conteúdo e tradução
 
