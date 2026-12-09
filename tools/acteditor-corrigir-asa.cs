@@ -1,6 +1,7 @@
 // Corrige o deslocamento da capa riding POR DIRECAO, no proprio .act
 // Uso: abra o .act ORIGINAL da capa no ActEditor -> Scripts > Script Runner ->
-//      ajuste os valores abaixo -> cole TUDO e rode -> Save As -> me mande pra renderizar.
+//      ajuste os valores abaixo -> cole TUDO e rode -> Save As.
+//      Fluxo completo no acteditor-tutorial.md (raiz do repo).
 //
 // IMPORTANTE:
 // - rode sempre a partir do .act ORIGINAL (reabra o arquivo antes de rodar de novo),
@@ -10,11 +11,6 @@
 // - DY positivo DESCE, negativo SOBE; DX no lado W NEGATIVO puxa a asa pro personagem,
 //   no lado E POSITIVO (e o espelho do W).
 //
-// VALIDACAO FINAL: os valores definitivos já estão aplicados em
-// variantes-act/act-editor-fix/elemetal_master_riding_여.act (ver tabela no
-// acteditor-passo-a-passo.md). Este script serve só pra recalibrar a partir
-// do act ORIGINAL, se um dia os offsets mudarem de novo.
-
 int DY_FRENTE = 0;  int DX_FRENTE = 0;
 int DY_LADO_W = 0;  int DX_LADO_W = 0;
 int DY_LADO_E = 0;  int DX_LADO_E = 0;
