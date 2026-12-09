@@ -213,8 +213,9 @@ Tudo que o projeto usou de verdade ou se baseou. Links de consumo pontual
 | [ROTPDocs — Custom Official GRFs](https://llchrisll.github.io/ROTPDocs/misc/custom_officials/) | Download de `official_data.grf` e `kro_data.grf`: recursos de todos os servers oficiais (jRO, iRO, bRO, twRO, LatamRO…) que não estão no data.grf do kRO | **fonte alternativa de sprites** para a dependência do `G:\Ragnarok\data.grf` e para os GRFs perdidos da nuvem |
 | [Divine Pride](https://divine-pride.net/) | Banco de dados de itens/quests/npcs (kRO, jRO, iRO…) | conferência de itens nos docs do bot |
 | [Notas de update oficiais do kRO](https://ro.gnjoy.com/news/update/View.asp?seq=269) | Patch notes oficiais da Gravity | referência de conteúdo nos docs do bot |
-| [yagpdb-cc.github.io](https://yagpdb-cc.github.io/) | Docs da comunidade dos custom commands do YAGPDB (leveling etc.) | sistema de níveis — docs `yagpdb-*.md` |
-| [YAGPDB](https://yagpdb.xyz) | O bot em si | docs `yagpdb-*.md` |
+
+> Referências da metade do bot Discord (YAGPDB e docs da comunidade) não
+> entram aqui — ficam nos docs onde são usadas (`yagpdb-*.md`).
 
 ### Diagnóstico
 
