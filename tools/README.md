@@ -22,7 +22,7 @@ precisa de extras: `pip install pillow numpy`.
 | [`lub_reader.py`](lub_reader.py) | Leitor de bytecode Lua 5.1 dos `.lub` do client (constantes decodificadas de cp949, disassembly, busca de viewid de robe por nome de pasta via `--pares`) — le de dentro do GRF ou de arquivo solto; parser recursivo que pula a debug info (protos aninhados) | `python tools/lub_reader.py 'data\luafiles514\lua files\datainfo\spriterobename.lub' --grf C:/RO-stock/data.grf --pares --procurar raguel` · `--procurar` · `--disasm` |
 | [`pml_filtra.py`](pml_filtra.py) | Filtro de trace do Procmon (`.pml`): eventos de arquivo por processo e palavras-chave no caminho, com dedup e modo panorama — foi assim que se descobriu o loader assimétrico de robes in-game (spr de nível de pasta + act de subpasta). Precisa `pip install procmon-parser` | `python tools/pml_filtra.py trace.PML --processo ragexe --contem wings_of_raguel --dedup` · `--panorama` |
 | [`corrige_act.py`](corrige_act.py) | Patch binário de OffsetX/OffsetY em `.act` (deltas por ação, p/ corrigir capa de asa deslocada na montaria); revalida relendo o arquivo | `python tools/corrige_act.py entrada.act saida.act --acoes 0,1,3 dx dy` (sem `--acoes` aplica em tudo; DY+ desce) |
-| [`acteditor-corrigir-asa.cs`](acteditor-corrigir-asa.cs) | O mesmo ajuste, mas dentro do ActEditor (Script Runner) — fluxo manual do [variantes-act](../variantes-act/acteditor-passo-a-passo.md) | Colar no `Scripts > Script Runner` do ActEditor |
+| [`acteditor-corrigir-asa.cs`](acteditor-corrigir-asa.cs) | O mesmo ajuste, mas dentro do ActEditor (Script Runner) — fluxo manual no [acteditor-tutorial.md](../acteditor-tutorial.md) | Colar no `Scripts > Script Runner` do ActEditor |
 
 ## Geradores
 

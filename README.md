@@ -137,6 +137,27 @@ cabeça (`HEAD_FIX` / `HEAD_FIX_FEM`) estão documentadas em
 > Os geradores leem sprites de `G:\Ragnarok\data.grf` — **caminho
 > exclusivo desta máquina** (ver seção 4).
 
+### 2.7 Ajustar capa/asa deslocada (.act)
+
+Capa/asa deslocada na montaria costuma nascer errada **de fábrica**: o
+problema está nos OffsetX/OffsetY das layers do próprio `.act` autoral —
+o cliente não espelha nem corrige nada, o que vem no arquivo é o que
+aparece (as views espelhadas já vêm com flag de mirror e OffsetX
+invertido no próprio arquivo, então empurrões horizontais têm sinal
+oposto entre os lados).
+
+Ferramentas:
+
+- [`tools/corrige_act.py`](tools/corrige_act.py) — patch binário de
+  OffsetX/OffsetY com deltas por ação, revalidando relendo o arquivo;
+- [`tools/acteditor-corrigir-asa.cs`](tools/acteditor-corrigir-asa.cs) —
+  o mesmo ajuste dentro do ActEditor (Script Runner);
+- [acteditor-tutorial.md](acteditor-tutorial.md) — passo-a-passo do fluxo
+  manual no editor, com a regra de sinal por direção.
+
+Validação: por render de composição com `act_reader` (corpo + capa +
+cabeça) e/ou teste in-game em server local.
+
 ## 3. Scripts históricos
 
 `tools/custom_v2_index.py`, `custom_v2_round2.py`, `idx_fresh_official.py`
