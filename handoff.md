@@ -145,9 +145,15 @@
   a armadilha do mojibake e o guia em
   `https://legacygamers.net/paste/e1a6fbf30cbc`).
 - **Índices do client 2025**: `tools/client_ids.py` gerou
-  `tools/data/grf_index/ids_{jobs,headgears,armas,robes,npcs_mobs}_client2025.json`
+  `tools/data/grf_index/ids_{jobs,headgears,armas,robes,npcs_mobs,itens}_client2025.json`
   (jobs 3945, headgears 2944, armas 103, robes 342 — incluindo o 258 —,
-  npcs 5757).
+  npcs 5757, **itens 9647** do `iteminfo.lub` com
+  `ClassNum` = viewid de arma/headgear e `slotCount`; descrições podadas
+  de propósito). Não existem tabelas de id para pets (`petidentity.lub`
+  não está nesse GRF), homunculus/mercenary/elementals, nem montarias
+  (montaria = variante `_riding` do job, já coberta pelos ids de jobs);
+  `shadowtable.lub` é `ShadowFactorTable` (fator visual), não ids.
+  Hat effects (`hateffectinfo\*.lub`) não extraídos — passo futuro.
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado.
   Fonte pequena também pendente (patch de fonte do WARP0716).

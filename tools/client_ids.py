@@ -25,6 +25,15 @@ from lub_reader import parse_lub
 # opcode 5 = GETGLOBAL neste bytecode (o _disasm do lub_reader trata 5/7 como
 # GET/SETGLOBAL sem distinguir; os contadores de op provam 5=get, 7=set)
 OP_LOADK, OP_GETGLOBAL, OP_GETTABLE, OP_SETTABLE, OP_SETGLOBAL = 1, 5, 6, 9, 7
+OP_MOVE, OP_NEWTABLE, OP_SETLIST = 0, 10, 34
+
+
+def _rk(ins, consts, regs, shift):
+    """Operando RK do Lua 5.1: bit 256 setado = constante, senao registrador."""
+    raw = (ins >> shift) & 0x1FF
+    if raw >= 256:
+        return consts[raw - 256] if raw - 256 < len(consts) else None
+    return regs.get(raw)
 
 
 def _k(ins, consts, shift):
@@ -113,6 +122,87 @@ def ler_lub(grf, nome):
     raise FileNotFoundError(f'{nome} nao encontrado no GRF')
 
 
+def constroi_tabelas(pr):
+    """Executa o bytecode dos lubs de tabela grande (iteminfo, shadowtable).
+
+    Diferente do extrai_pares (linear, só pares), aqui as tabelas aninhadas
+    importam: `ItemInfo[501] = {identifiedDisplayName = "...", ...}` compila
+    para NEWTABLE + SETTABLEs e o SETTABLE final guarda a tabela no root.
+    Retorna dict nome_do_global -> tabela construída (dicts aninhados reais).
+    Arrays via SETLIST viram listas; blocos com B=0 (fim de array longo via
+    stack top) não são recuperáveis — sobra incompleto, ok p/ metadados.
+    """
+    regs = {}
+    globais = {}
+    for ins in pr.code:
+        op = ins & 0x3F
+        a = (ins >> 6) & 0xFF
+        if op == OP_LOADK:
+            bx = (ins >> 14) & 0x3FFFF
+            regs[a] = pr.consts[bx] if bx < len(pr.consts) else None
+        elif op == OP_MOVE:
+            regs[a] = regs.get((ins >> 23) & 0x1FF)
+        elif op == OP_GETGLOBAL:
+            bx = (ins >> 14) & 0x3FFFF
+            c = pr.consts[bx] if bx < len(pr.consts) else None
+            regs[a] = Sym(_dec(c))
+        elif op == OP_GETTABLE:
+            bk = _rk(ins, pr.consts, regs, 23)
+            ck = _rk(ins, pr.consts, regs, 14)
+            regs[a] = Sym(_dec(bk if bk is not None else ck))
+        elif op == OP_NEWTABLE:
+            regs[a] = {}
+        elif op == OP_SETLIST:
+            b = (ins >> 23) & 0x1FF
+            if b > 0:
+                alvo = regs.get(a)
+                if isinstance(alvo, list):
+                    alvo.extend(_dec(regs.get(a + i)) for i in range(1, b + 1))
+        elif op == OP_SETTABLE:
+            bk = _rk(ins, pr.consts, regs, 23)
+            ck = _rk(ins, pr.consts, regs, 14)
+            alvo = regs.get(a)
+            if bk is None or not isinstance(alvo, (dict, list)):
+                continue
+            chave, valor = _dec(bk), _dec(ck)
+            if isinstance(alvo, list):
+                if isinstance(chave, int):
+                    while len(alvo) < chave:
+                        alvo.append(None)
+                    alvo[chave - 1] = valor
+            else:
+                alvo[chave] = valor
+        elif op == OP_SETGLOBAL:
+            bx = (ins >> 14) & 0x3FFFF
+            c = pr.consts[bx] if bx < len(pr.consts) else None
+            nome = _dec(c)
+            if isinstance(nome, str):
+                globais[nome] = regs.get(a)
+    return globais
+
+
+def _limpa(v, prof=0):
+    """Converte floats integrais em int e poda campos de descrição (longos)."""
+    if isinstance(v, float) and v == int(v):
+        return int(v)
+    if isinstance(v, Sym):
+        return v.nome
+    if isinstance(v, dict) and prof < 3:
+        return {k: _limpa(x, prof + 1) for k, x in v.items()
+                if 'escriptionName' not in str(k)}
+    if isinstance(v, list) and prof < 3:
+        return [_limpa(x, prof + 1) for x in v]
+    if isinstance(v, dict):
+        return '<prof>'
+    return v
+
+
+def extrai_tabela(grf, lub):
+    """Roda constroi_tabelas num lub e devolve {global: tabela} saneado."""
+    return {nome: _limpa(tab) for nome, tab in
+            constroi_tabelas(ler_lub(grf, lub)).items() if tab is not None}
+
+
 def junta(grf, lub_ids, bucket_ids, lub_nomes, bucket_nomes):
     """Junta (const -> id) e (const -> pasta) de dois buckets num dict id -> pasta."""
     def bucket(arquivo, nome):
@@ -132,7 +222,7 @@ def junta(grf, lub_ids, bucket_ids, lub_nomes, bucket_nomes):
 
 
 def extrair_tudo(grf):
-    return {
+    tabelas = {
         'jobs': junta(grf, 'jobidentity.lub', 'JTtbl',
                       'jobname.lub', 'JobNameTable'),
         'headgears': junta(grf, 'accessoryid.lub', 'ACCESSORY_IDs',
@@ -144,6 +234,20 @@ def extrair_tudo(grf):
         'npcs_mobs': junta(grf, 'npcidentity.lub', 'jobtbl',
                            'jobname.lub', 'JobNameTable'),
     }
+    # lub de tabela aninhada grande: iteminfo (todos os itens do client,
+    # com ClassNum = viewid de equip e slotCount). O nome do global varia
+    # por client ('ItemInfo' nos antigos, 'tbl'/'main' no 2025-07-16).
+    globais = extrai_tabela(grf, 'iteminfo.lub')
+    raiz = max(globais.values(), key=len, default={})
+    tabelas['itens'] = {str(k): v for k, v in sorted(raiz.items(),
+                                                       key=_chave_num)
+                        if isinstance(k, (int, float))}
+    return tabelas
+
+
+def _chave_num(kv):
+    k = kv[0]
+    return (0, float(k)) if isinstance(k, (int, float)) else (1, str(k))
 
 
 def main():
