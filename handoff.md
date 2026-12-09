@@ -93,11 +93,64 @@
     `³²\` com o stock WoR masculino.
   - O **sex do char no banco importa**: com `sex='M'` o client consultava
     os sprites `³²\` masculinos; trocado para `F`.
-- **Viewid 258 fora do range 1..128 não renderiza in-game**, mesmo com
-  arquivos carregando OK (o override `spriterobename.lub` na pasta data
-  é lido como fonte Lua e funciona no char-select). Suspeita para item
-  com id próprio: patch NEMO AddCLSRobe + lubs em `lua files\cls\` —
-  **não testado**, passo futuro.
+- **Viewid 258 fora do range 1..128 não renderiza in-game** no client
+  2022, mesmo com arquivos carregando OK (o override `spriterobename.lub`
+  na pasta data é lido como fonte Lua e funciona no char-select).
+  Suspeita para item com id próprio: patch NEMO AddCLSRobe + lubs em
+  `lua files\cls\` — **não testado**, passo futuro. **No client 2025 isso
+  caiu por terra: 258 é id oficial e renderiza nativamente** (ver seção
+  seguinte).
+
+## Client 2025 (WarpGate) — asa Demi Freyja nativa via robe 258 (fechado)
+
+> Setup: client `G:\WarpGate` (Ragexe 2025-07-16, patcheado com o perfil
+> recomendado do WARP0716) contra rAthena com PACKETVER 20250716.
+> **Aprovado em 2026-12**: asa Demi Freyja renderiza in-game e no
+> char-select com o robe **258** (`ROBE_C_Demi_Freyja_Wing`).
+
+- **Sprite errado no char (raposa dourada / corpo de outro job) = look de
+  GM do client.** A conta estava em `<admin>` no `clientinfo.xml`; o
+  client 2025 desenha o "GM look" no lugar do sprite do job (char-select
+  e NPCs ficam certos, só os chars da conta erram — @job também parece
+  "não pegar"). Remover o `<admin>` do `clientinfo.xml` resolve. Os
+  comandos `@` continuam funcionando porque permissão de GM é server-side
+  (group_id no rAthena); o `<admin>` só muda o desenho.
+- **A "asa dourada" que motivou a investigação era a montaria oficial**
+  (`elemetal_master_riding_여`, a Demi Freyja de 9 caudas) desenhada pelo
+  look de GM — não era nossa asa custom.
+- **Robe 258 é oficial no client 2025**, mas o `data.grf` do WarpGate
+  shipou o LUB sem os sprites (LUB mais novo que os arquivos): a tabela
+  tem `ROBE_C_Demi_Freyja_Wing`, a pasta `c_demi_freyja_wing` não existe
+  no GRF. A pasta oficial completa (708 arquivos, todos os jobs, `남`/`여`,
+  com `_riding`) está no `official_decoded.grf` (e no `G:\Ragnarok\data.grf`).
+- **Solução aplicada**: extrair `data\sprite\로브\c_demi_freyja_wing\`
+  inteira do `official_decoded.grf` para `G:\WarpGate\data\` e apontar o
+  item de teste (Hood, id 2501 no `db/import/item_db.yml` do rAthena —
+  gitignored) para `View: 258`. Nada sobrescreve mais o Raguel 56; o
+  `DATA.INI` voltou a ser só `1=data.grf` e o `asa_teste.grf` ficou
+  encostado (só fazia sentido no client 2022).
+- **Mojibake CP949 continua sendo a regra no client 2025** (WARP0716):
+  arquivos soltos em `data\` só são achados se os nomes de pasta/arquivo
+  coreanos estiverem em mojibake (`로브`→`·Îºê`, `여`→`¿©`, `남`→`³²`) —
+  o client abre pela API ANSI do Windows. Nome coreano Unicode de verdade
+  = "Cannot find File" (desta vez com popup de erro, melhor que o
+  silencioso do 2022). Mesmo comportamento dentro do GRF: os paths da
+  tabela têm que estar em cp949 (nosso `grf_pack.py` já faz isso).
+- **Manifest do WARP**: fica na pasta do WARP0716
+  (`Outputs/<exe>_patched.epi`), separada da pasta do jogo — é a prova
+  real de quais patches ficaram ativos (WARP reporta sucesso mesmo sem
+  aplicar). Confirmado no nosso exe: `GRFsFromIni` + `DataFolderFirst`
+  ativos; `CustomJobs` **não** aplicado. Dúvidas de comportamento do
+  Warp/WARP0716: o LGN Bot deles responde com precisão (inclusive achou
+  a armadilha do mojibake e o guia em
+  `https://legacygamers.net/paste/e1a6fbf30cbc`).
+- **Índices do client 2025**: `tools/client_ids.py` gerou
+  `tools/data/grf_index/ids_{jobs,headgears,armas,robes,npcs_mobs}_client2025.json`
+  (jobs 3945, headgears 2944, armas 103, robes 342 — incluindo o 258 —,
+  npcs 5757).
+- **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
+  possível suavização/bilinear do client novo; sem patch testado.
+  Fonte pequena também pendente (patch de fonte do WARP0716).
 - **Diagnóstico**: Procmon gravando `.pml` + [`tools/pml_filtra.py`](tools/pml_filtra.py)
   (precisa `pip install procmon-parser`; `log.date()` é método). Os
   one-shots da sessão viraram tools: `pml_filtra.py` (traces) e
