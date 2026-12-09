@@ -22,7 +22,8 @@ import act_reader as A
 from grf_extract import Grf
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-GAME = "G:/Ragnarok/data.grf"
+# data.grf do Latam ("Event Horizon" instalado) — aponte para o seu data.grf
+GAME = "data.grf do Latam"
 SRC = "tools/data/meme_src"
 OUT = "media/baphomet-up-bg.png"
 CELL = (200, 240)

@@ -13,7 +13,7 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, 'tools')
 from grf_extract import Grf
 
-DL = r'C:\Users\<usuario>\Downloads'
+DL = r'Downloads'
 custom_path = os.path.join(DL, 'custom_decoded.grf')
 classic = Grf(os.path.join(DL, 'classic_decoded.grf'))
 entries = json.load(open(r'media\_src\grf_index\custom_v2.json',

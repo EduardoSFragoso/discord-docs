@@ -59,7 +59,7 @@
 
 ## Asa custom in-game (kRO 2022 + rAthena local) — baseline aprovado
 
-> Teste em `C:\RO-stock` (kRO 2022 com NEMO) contra rAthena + MariaDB
+> Teste no **client kRO stock 2022** (com NEMO) contra rAthena + MariaDB
 > locais. **Baseline aprovado em 2026-06**: a asa Demi Freyja (act
 > original) renderiza in-game em todas as rotações, montada e desmontada,
 > e no char-select/Alt+Q.
@@ -115,13 +115,14 @@
 | Emoticons GIF | `python tools/emotes_gift.py` (precisa `tools/data/emotes/emotion.spr/.act`; Pillow+numpy) |
 | Meme "up" (qualquer variante) | `python tools/render_meme_up_universal.py --head N --hair C --floor v1\|prtmaze\|glast\|<bmp> --out x.png` |
 | Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
-| Meme "garra" (Freyja) | `render_meme_garra.py` (usa `G:/advs_tex` da instalação do jogo p/ piso) |
+| Meme "garra" (Freyja) | `render_meme_garra.py` (usa a pasta `advs_tex` do Latam p/ piso) |
 | Jobs completos (referência) | `tools/render_all_jobs.py` (307/307 ok no último run) |
 
-Todos os geradores de meme leem sprites de `G:\Ragnarok\data.grf` —
-**caminho exclusivo desta máquina** (Event Horizon custom, 4.5 GB). Em
-outro clone: baixar os GRFs da nuvem e usar `tools/grf_catalog.py` —
-nenhuma tool de leitura depende de caminho fixo.
+Todos os geradores de meme leem sprites do **data.grf do Latam**
+("Event Horizon" custom, 4.5 GB) — a constante no topo de cada gerador
+aponta para ele; ajuste para o seu data.grf. Em outro clone: baixar os
+GRFs da nuvem e usar `tools/grf_catalog.py` — nenhuma tool de leitura
+depende de caminho fixo.
 
 ## Descobertas técnicas que valem ouro (detalhes em tools/README.md)
 

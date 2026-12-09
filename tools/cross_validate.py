@@ -14,7 +14,7 @@ sys.path.insert(0, 'tools')
 import json, hashlib, os, random
 from grf_extract import Grf
 
-DL = r'C:\Users\<usuario>\Downloads'
+DL = r'Downloads'
 j = json.load(open(r'media\_src\grf_index\official_fresh.json', encoding='utf-8'))
 ent = j['entries']
 g = Grf(os.path.join(DL, 'official_data.grf'))

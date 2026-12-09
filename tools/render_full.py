@@ -17,7 +17,7 @@ import act_reader as A
 
 from PIL import Image
 
-PY = r"C:/Users/<usuario>/Downloads"
+PY = r"Downloads"
 CELL = (160, 200)
 
 

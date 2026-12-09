@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, "tools")
 import spr_reader as S
 
-PY_BASE = r"C:\Users\<usuario>\Downloads"
+PY_BASE = r"Downloads"
 WORK = [
     # (spr, pasta de paletas, sufixo do nome das paletas, saida)
     (r"sprite\인간족\몸통\남\아크비숍_남.spr", r"palette",

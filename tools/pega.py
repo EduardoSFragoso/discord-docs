@@ -26,7 +26,8 @@ sys.path.insert(0, AQUI)
 CATALOGO = os.path.join(AQUI, "data", "grf_index", "catalog.json")
 # pastas onde os GRFs costumam estar nesta maquina (nenhum caminho e fixo:
 # --pasta vence; se nada for achado, tenta o cwd)
-PASTAS_PADRAO = ["G:/Download", "G:/Ragnarok", "."]
+# padrao: pasta atual; passe --pasta com a pasta dos seus GRFs
+PASTAS_PADRAO = ["."]
 
 # magic conhecido por extensao (None = sem magic verificavel)
 MAGICS = {"spr": b"SP", "act": b"AC", "bmp": b"BM", "wav": b"RIFF",

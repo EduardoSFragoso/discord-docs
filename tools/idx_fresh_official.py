@@ -10,7 +10,7 @@ sys.path.insert(0, 'tools')
 import json, os
 from grf_extract import Grf
 
-DL = r'C:\Users\<usuario>\Downloads'
+DL = r'Downloads'
 grf_path = os.path.join(DL, 'official_data.grf')
 g = Grf(grf_path)
 print('entries lidas:', len(g.entries))

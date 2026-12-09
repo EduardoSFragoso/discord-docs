@@ -134,8 +134,9 @@ A costura cabeça-corpo usa as âncoras do ACT; as correções manuais por
 cabeça (`HEAD_FIX` / `HEAD_FIX_FEM`) estão documentadas em
 [tools/README.md](tools/README.md).
 
-> Os geradores leem sprites de `G:\Ragnarok\data.grf` — **caminho
-> exclusivo desta máquina** (ver seção 4).
+> Os geradores de meme leem sprites do **data.grf do Latam** (o GRF
+> "Event Horizon" instalado do jogo) — a constante no topo de
+> `render_meme_up.py` aponta para ele; ajuste para o seu data.grf.
 
 ### 2.7 Ajustar capa/asa deslocada (.act)
 
@@ -172,13 +173,12 @@ normal.
   mesmo sem os GRFs: basta o payload do GRF (`seek(srcpos+0x2E)` →
   `saligned` bytes → zlib) para re-extrair qualquer arquivo.
 - Os GRFs em si vivem na nuvem pessoal do dono do repo; o GRF "vivo" do
-  jogo (`G:\Ragnarok\data.grf`) só existe nesta máquina. Os dados
+  jogo é o **data.grf do Latam** (o "Event Horizon" instalado). Os dados
   extraídos em `tools/data/` são **gitignored** e podem ser apagados e
   regerados a partir do GRF-fonte.
 - Em outra máquina: use `grf_catalog.py` com os GRFs que você tiver
-  (baixados da nuvem) — nenhum tool depende de caminho fixo exceto os
-  geradores de meme (caminho do data.grf instalado, no topo do
-  `render_meme_up.py`).
+  (baixados da nuvem) e ajuste a constante do data.grf no topo dos
+  geradores de meme — nenhuma tool depende de caminho fixo.
 
 ## 5. Referências
 
@@ -203,14 +203,14 @@ Tudo que o projeto usou de verdade ou se baseou. Links de consumo pontual
 |---|---|---|
 | [ActEditor](https://github.com/Tokeiburu/ActEditor) (Tokeiburu) | Editor de ACT com Script Runner (C# embutido) | fluxo manual de capas — [acteditor-tutorial.md](acteditor-tutorial.md), `tools/acteditor-corrigir-asa.cs` |
 | [Doc do ActEditor](https://github.com/Tokeiburu/ActEditor/tree/main/doc) | `Methods.html` e `ScriptGuide.html`, referência do Script Runner | idem |
-| [WARPGATE](https://warp.legacygamers.net/) | Instalador/updater de client kRO: 5 mirrors em paralelo, manifest assinado, tradução EN (ROenglishRE) e patch set WARP0716 integrados | candidato a reaproveitar o ambiente de teste in-game (`C:\RO-stock`) |
+| [WARPGATE](https://warp.legacygamers.net/) | Instalador/updater de client kRO: 5 mirrors em paralelo, manifest assinado, tradução EN (ROenglishRE) e patch set WARP0716 integrados | candidato a reaproveitar o ambiente de teste in-game (client kRO stock) |
 
 ### Conteúdo e tradução
 
 | Fonte | O quê | Onde entrou no projeto |
 |---|---|---|
 | [ROenglishRE — RO Translation Project](https://github.com/llchrisll/ROenglishRE/) | Tradução EN de kRO Renewal (e pre-re), com prioridade kRO → jRO → iRO → … → LatamRO | candidata a tradução/lubs do client de teste |
-| [ROTPDocs — Custom Official GRFs](https://llchrisll.github.io/ROTPDocs/misc/custom_officials/) | Download de `official_data.grf` e `kro_data.grf`: recursos de todos os servers oficiais (jRO, iRO, bRO, twRO, LatamRO…) que não estão no data.grf do kRO | **fonte alternativa de sprites** para a dependência do `G:\Ragnarok\data.grf` e para os GRFs perdidos da nuvem |
+| [ROTPDocs — Custom Official GRFs](https://llchrisll.github.io/ROTPDocs/misc/custom_officials/) | Download de `official_data.grf` e `kro_data.grf`: recursos de todos os servers oficiais (jRO, iRO, bRO, twRO, LatamRO…) que não estão no data.grf do kRO | **fonte alternativa de sprites** para a dependência do data.grf do Latam e para os GRFs perdidos da nuvem |
 | [Divine Pride](https://divine-pride.net/) | Banco de dados de itens/quests/npcs (kRO, jRO, iRO…) | conferência de itens nos docs do bot |
 | [Notas de update oficiais do kRO](https://ro.gnjoy.com/news/update/View.asp?seq=269) | Patch notes oficiais da Gravity | referência de conteúdo nos docs do bot |
 

@@ -1,8 +1,8 @@
 # Emoticons do kRO → GIF (lossless)
 
 Fonte: `data\sprite\이팩트\emotion.spr` + `emotion.act` (kRO 2022,
-extraídos de `G:\Ragnarok\data.grf` — caminho EXCLUSIVO da máquina
-original; em outro ambiente, use o emotion.spr/.act de qualquer
+extraídos do **data.grf do Latam** — o "Event Horizon" instalado na
+máquina original; em outro ambiente, use o emotion.spr/.act de qualquer
 data.grf/kRO — este conjunto de emotes é conteúdo oficial do cliente).
 
 ## Arquivos

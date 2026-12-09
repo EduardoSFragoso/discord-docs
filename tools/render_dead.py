@@ -15,7 +15,7 @@ import spr_reader as S
 import act_reader as A
 from PIL import Image
 
-PY = r"C:/Users/<usuario>/Downloads"
+PY = r"Downloads"
 CELL = (200, 240)
 HEAD_N = 2
 HAIR_COLOR = 1

@@ -15,7 +15,7 @@ padrão de 12 bytes antes do chunk principal — o caso de todos os
 luafiles514 do kRO testados.
 
 Uso:
-  python tools/lub_reader.py data\\luafiles514\\lua files\\datainfo\\spriterobename.lub --grf C:/RO-stock/data.grf
+  python tools/lub_reader.py data\\luafiles514\\lua files\\datainfo\\spriterobename.lub --grf <data.grf do client kRO>
   python tools/lub_reader.py caminho.lub --procurar wings_of_raguel
   python tools/lub_reader.py caminho.lub --pares --procurar raguel
   python tools/lub_reader.py caminho.lub --disasm
@@ -210,7 +210,7 @@ def _carregar(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('entrada', help='caminho do lub no GRF (com --grf) ou arquivo local')
-    ap.add_argument('--grf', help='GRF de onde ler (ex.: C:/RO-stock/data.grf)')
+    ap.add_argument('--grf', help='GRF de onde ler (ex.: o data.grf do client kRO)')
     ap.add_argument('--procurar', help='filtra a saída por termo (case-insensitive)')
     ap.add_argument('--pares', action='store_true',
                     help='imprime a tabela como pares nome->id / id->pasta')

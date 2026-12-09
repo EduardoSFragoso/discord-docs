@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, "tools")
 import spr_reader as S
 
-BASE = r"C:\Users\<usuario>\Downloads"
+BASE = r"Downloads"
 spr = os.path.join(BASE, "sprite", "인간족", "몸통", "남", "초보자_남.spr")
 
 def indices(path):

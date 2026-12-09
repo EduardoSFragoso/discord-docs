@@ -10,12 +10,12 @@ import spr_reader as S
 import act_reader as A
 from PIL import Image
 
-PY = r"C:/Users/<usuario>/Downloads"
+PY = r"Downloads"
 CELL = (200, 240)
 HEAD_N = 2
 HAIR_COLOR = 1
 # paletas extraidas com nomes corretos (grf_index.py, fonte: data-custom.grf)
-PAL_LIMPA = r"C:/Users/<usuario>/Downloads/palette_limpa"
+PAL_LIMPA = r"Downloads/palette_limpa"
 OUT = "tools/data/jobs"
 
 moj = lambda s: s.encode("euc-kr").decode("cp1252")

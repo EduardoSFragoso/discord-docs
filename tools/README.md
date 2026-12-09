@@ -15,11 +15,11 @@ precisa de extras: `pip install pillow numpy`.
 | [`grf_pack.py`](grf_pack.py) | Reempacota GRFs num único GRF com nomes corretos: payloads zlib copiados verbatim, dedup por md5, header no layout canônico kRO (o que o GRF Editor aceita sem pedir senha) | `python tools/grf_pack.py <saida.grf> <base.json> [override.json ...]` — o **último** JSON é o primário |
 | [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `tools/data/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |
 | [`grf_catalog.py`](grf_catalog.py) | Catálogo unificado de todos os `*.full.json` (sem caminho fixo): mapeia cada arquivo → GRFs que o têm, com ordem de prioridade e fallback automático quando um GRF tem o arquivo corrompido | `python tools/grf_catalog.py --rebuild` · `python tools/grf_catalog.py <pasta_dos_grfs> <arquivo> [...]` (resolve e mostra de qual GRF veio) |
-| [`pega.py`](pega.py) | Atalho do dia a dia: dado um caminho dentro do GRF, extrai do GRF certo (via catálogo, com fallback e validação de magic) sem precisar saber de onde veio | `python tools/pega.py data\sprite\몬스터\baphomet.spr [--pasta G:/Download] [--para <dir>]` · `--listar data\texture\프론테라` |
+| [`pega.py`](pega.py) | Atalho do dia a dia: dado um caminho dentro do GRF, extrai do GRF certo (via catálogo, com fallback e validação de magic) sem precisar saber de onde veio | `python tools/pega.py data\sprite\몬스터\baphomet.spr [--pasta <pasta_dos_grfs>] [--para <dir>]` · `--listar data\texture\프론테라` |
 | [`spr_reader.py`](spr_reader.py) | Leitor `.spr` v1.2/v2.0 → imagens paletadas (index 0 = transparente); suporta paleta externa | `from spr_reader import read_spr` · CLI: `python tools/spr_reader.py <in.spr> <out.png> [external.pal]` |
 | [`act_reader.py`](act_reader.py) | Leitor `.act` (todas as versões 2.x, incl. a cauda v2.4/+ das sprites de player) + composição/render de frames e contact sheets | `from act_reader import read_act, render_frame, export_action` |
 | [`fix_names.py`](fix_names.py) | Conserta nomes mojibake de pastas extraídas (cp1252 ↔ euc-kr roundtrip) | `python tools/fix_names.py <pasta>` (dry-run) · `--apply` |
-| [`lub_reader.py`](lub_reader.py) | Leitor de bytecode Lua 5.1 dos `.lub` do client (constantes decodificadas de cp949, disassembly, busca de viewid de robe por nome de pasta via `--pares`) — le de dentro do GRF ou de arquivo solto; parser recursivo que pula a debug info (protos aninhados) | `python tools/lub_reader.py 'data\luafiles514\lua files\datainfo\spriterobename.lub' --grf C:/RO-stock/data.grf --pares --procurar raguel` · `--procurar` · `--disasm` |
+| [`lub_reader.py`](lub_reader.py) | Leitor de bytecode Lua 5.1 dos `.lub` do client (constantes decodificadas de cp949, disassembly, busca de viewid de robe por nome de pasta via `--pares`) — le de dentro do GRF ou de arquivo solto; parser recursivo que pula a debug info (protos aninhados) | `python tools/lub_reader.py 'data\luafiles514\lua files\datainfo\spriterobename.lub' --grf <data.grf do client kRO> --pares --procurar raguel` · `--procurar` · `--disasm` |
 | [`pml_filtra.py`](pml_filtra.py) | Filtro de trace do Procmon (`.pml`): eventos de arquivo por processo e palavras-chave no caminho, com dedup e modo panorama — foi assim que se descobriu o loader assimétrico de robes in-game (spr de nível de pasta + act de subpasta). Precisa `pip install procmon-parser` | `python tools/pml_filtra.py trace.PML --processo ragexe --contem wings_of_raguel --dedup` · `--panorama` |
 | [`corrige_act.py`](corrige_act.py) | Patch binário de OffsetX/OffsetY em `.act` (deltas por ação, p/ corrigir capa de asa deslocada na montaria); revalida relendo o arquivo | `python tools/corrige_act.py entrada.act saida.act --acoes 0,1,3 dx dy` (sem `--acoes` aplica em tudo; DY+ desce) |
 | [`acteditor-corrigir-asa.cs`](acteditor-corrigir-asa.cs) | O mesmo ajuste, mas dentro do ActEditor (Script Runner) — fluxo manual no [acteditor-tutorial.md](../acteditor-tutorial.md) | Colar no `Scripts > Script Runner` do ActEditor |
@@ -112,9 +112,9 @@ só rodam de novo se você recriar os GRFs/pastas de referência.
 - **Nomes de arquivo GRF** são bytes cp949 (coreano). Mojibake em tela:
   GRF Editor → Settings → Display encoding → Korean (949). Em código,
   `nome.encode('cp1252').decode('euc-kr')` volta do mojibake.
-- **Dados extraídos: fonte re-extratável, mas SÓ nesta máquina.** No
+- **Dados extraídos: fonte re-extratável, mas SÓ na máquina original.** No
   ambiente original, os `.spr/.pal` extraídos e os GRFs decodificados
-  podiam ser apagados porque o GRF-fonte vivo `G:\Ragnarok\data.grf`
-  (Event Horizon custom, 4.5 GB) cobre tudo. **Em outra máquina/clon**
-  esse caminho não existe: o que sobra de re-extrair os dados originais
+  podiam ser apagados porque o GRF-fonte vivo, o **data.grf do Latam**
+  (Event Horizon custom, 4.5 GB), cobre tudo. **Em outra máquina/clon**
+  esse GRF não existe: o que sobra de re-extrair os dados originais
   são os índices commitados e os GRFs na nuvem pessoal do dono do repo.

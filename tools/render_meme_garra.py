@@ -163,7 +163,8 @@ def main():
 
 if __name__ == "__main__":
     # extrai o boss antes de montar
-    R.Grfa = R.Grf("G:/Ragnarok/data.grf")
+    # data.grf do Latam ("Event Horizon" instalado) — aponte para o seu data.grf
+    R.Grfa = R.Grf("data.grf do Latam")
     ps = grf_to(B.join(["data", "sprite", "몬스터", BOSS + ".spr"]))
     pa = grf_to(B.join(["data", "sprite", "몬스터", BOSS + ".act"]))
     BOSS_SPR = S.read_spr(ps)

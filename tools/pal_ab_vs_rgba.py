@@ -2,8 +2,8 @@ import sys, os
 sys.path.insert(0, 'tools/' if os.path.isdir('tools') else '../tools')
 import spr_reader as S
 
-SPR = r'C:/Users/<usuario>/Downloads/sprite/인간족/몸통/남/아크비숍_남.spr'
-PALDIR = r'C:/Users/<usuario>/Downloads/palette/¸ö'
+SPR = r'Downloads/sprite/인간족/몸통/남/아크비숍_남.spr'
+PALDIR = r'Downloads/palette/¸ö'
 
 raw = open(SPR, 'rb').read()
 emb = S._parse_palette(raw[-1024:])
