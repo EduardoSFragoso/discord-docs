@@ -179,3 +179,56 @@ normal.
   (baixados da nuvem) — nenhum tool depende de caminho fixo exceto os
   geradores de meme (caminho do data.grf instalado, no topo do
   `render_meme_up.py`).
+
+## 5. Referências
+
+Tudo que o projeto usou de verdade ou se baseou. Links de consumo pontual
+(item a item do divine-pride, etc.) ficam nos docs onde são usados.
+
+### Formatos de arquivo RO
+
+| Fonte | O quê | Onde entrou no projeto |
+|---|---|---|
+| [rdw-archive/RagnarokFileFormats](https://github.com/rdw-archive/RagnarokFileFormats) | Spec campo a campo dos formatos do client — o [ACT.MD](https://github.com/rdw-archive/RagnarokFileFormats/blob/master/ACT.MD) é a referência mais completa (layers, mirror no bit 0 de Flags, âncoras) | `act_reader.py`, [acteditor-tutorial.md](acteditor-tutorial.md) |
+| [Ragnarok Research Lab](https://ragnarokresearchlab.github.io/) | Site de docs de formatos e funcionamento interno do jogo (mesmo autor, sucessor do repo acima) | referência de formatos |
+| [RagLite](https://github.com/RagnarokResearchLab/RagLite) | Toolkit/implementação de referência dos formatos RO em C++, que valida as publicações do Research Lab | candidata a cross-validar nossos leitores (como o `cross_validate.py` fez com os clones em D) |
+| [zhad3](https://github.com/zhad3) | `zextractor`/`zgrf` (leitor GRF/GPF em D) e `zrenderer` (render de sprites RO) | os clones de referência usados ao escrever o `grf_extract.py` (ver handoff) |
+| [Hercules wiki — ACT](https://docs.herc.ws/client/act/) | Formato ACT, visão rápida | [acteditor-tutorial.md](acteditor-tutorial.md) |
+| [RagnaToS — Act Editor and Anchors](https://ragnatos.blogspot.com/2016/10/Act-Editor-and-Anchors.html) | A costura de cabeça/acessório é em cadeia de âncoras | costura cabeça-corpo dos memes (`render_meme_up.py`) |
+| [RaGEZONE — ACT Editor (2007)](https://forum.ragezone.com/threads/act-editor.295295/) | Tópico antigo sobre o ACTor, pré-ActEditor | só valor histórico |
+
+### Ferramentas
+
+| Fonte | O quê | Onde entrou no projeto |
+|---|---|---|
+| [ActEditor](https://github.com/Tokeiburu/ActEditor) (Tokeiburu) | Editor de ACT com Script Runner (C# embutido) | fluxo manual de capas — [acteditor-tutorial.md](acteditor-tutorial.md), `tools/acteditor-corrigir-asa.cs` |
+| [Doc do ActEditor](https://github.com/Tokeiburu/ActEditor/tree/main/doc) | `Methods.html` e `ScriptGuide.html`, referência do Script Runner | idem |
+| [WARPGATE](https://warp.legacygamers.net/) | Instalador/updater de client kRO: 5 mirrors em paralelo, manifest assinado, tradução EN (ROenglishRE) e patch set WARP0716 integrados | candidato a reaproveitar o ambiente de teste in-game (`C:\RO-stock`) |
+
+### Conteúdo e tradução
+
+| Fonte | O quê | Onde entrou no projeto |
+|---|---|---|
+| [ROenglishRE — RO Translation Project](https://github.com/llchrisll/ROenglishRE/) | Tradução EN de kRO Renewal (e pre-re), com prioridade kRO → jRO → iRO → … → LatamRO | candidata a tradução/lubs do client de teste |
+| [ROTPDocs — Custom Official GRFs](https://llchrisll.github.io/ROTPDocs/misc/custom_officials/) | Download de `official_data.grf` e `kro_data.grf`: recursos de todos os servers oficiais (jRO, iRO, bRO, twRO, LatamRO…) que não estão no data.grf do kRO | **fonte alternativa de sprites** para a dependência do `G:\Ragnarok\data.grf` e para os GRFs perdidos da nuvem |
+| [Divine Pride](https://divine-pride.net/) | Banco de dados de itens/quests/npcs (kRO, jRO, iRO…) | conferência de itens nos docs do bot |
+| [Notas de update oficiais do kRO](https://ro.gnjoy.com/news/update/View.asp?seq=269) | Patch notes oficiais da Gravity | referência de conteúdo nos docs do bot |
+| [yagpdb-cc.github.io](https://yagpdb-cc.github.io/) | Docs da comunidade dos custom commands do YAGPDB (leveling etc.) | sistema de níveis — docs `yagpdb-*.md` |
+| [YAGPDB](https://yagpdb.xyz) | O bot em si | docs `yagpdb-*.md` |
+
+### Diagnóstico
+
+| Fonte | O quê | Onde entrou no projeto |
+|---|---|---|
+| [Procmon (Sysinternals)](https://learn.microsoft.com/sysinternals/downloads/procmon) | Trace de I/O de arquivos do client | descoberta do loader de robes in-game (handoff) |
+| [procmon-parser (PyPI)](https://pypi.org/project/procmon-parser/) | Leitura de `.pml` do Procmon em Python | `tools/pml_filtra.py` |
+
+### Avaliados, sem uso direto hoje
+
+- [evo-lua/evo-runtime](https://github.com/evo-lua/evo-runtime) — runtime
+  LuaJIT genérico do autor do RagLite; nada no pipeline Python do projeto
+  o utiliza. Reavaliar só se algum dia for preciso rodar Lua de verdade
+  (ex.: interpretar lubs além de ler bytecode).
+- [RagnarokResearchLab/CommunityProjects](https://github.com/RagnarokResearchLab/CommunityProjects)
+  — catálogo curado de projetos da comunidade (clients, servers, tools);
+  bom ponto de partida para achar ferramentas novas.
