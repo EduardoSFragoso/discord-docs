@@ -56,6 +56,50 @@
   disco e vivem em nuvem pessoal). Payload re-extratável com
   `seek(srcpos+0x2E) → saligned → zlib`.
 
+## Asa custom in-game (kRO 2022 + rAthena local) — baseline aprovado
+
+> Teste em `C:\RO-stock` (kRO 2022 com NEMO) contra rAthena + MariaDB
+> locais. **Baseline aprovado em 2026-06**: a asa Demi Freyja (act
+> original) renderiza in-game em todas as rotações, montada e desmontada,
+> e no char-select/Alt+Q. Os prints do baseline comparam com as variantes
+> commitadas em [`variantes-act/`](variantes-act/).
+
+- **Pasta `data/` funciona** com NEMO patch 35 (Read Data Folder First) +
+  **patch 44 (Translate Client) DESMARCADO**. Caminhos coreanos precisam
+  estar em **mojibake** (cp949→cp1252), pastas E arquivos: `로브`→`·Îºê`,
+  `여`→`¿©`, `남`→`³²`. Arquivo com nome coreano verdadeiro dentro de
+  pasta mojibake = NAME_NOT_FOUND **silencioso**.
+- **Loaders assimétricos — a descoberta que destravou tudo:**
+  - char-select/Alt+Q: usa spr+act da **subpasta** (`¿©\`).
+  - **In-game: usa `<robe>.spr` do NÍVEL DA PASTA + act da SUBPASTA.**
+    Sem o `<pasta>.spr`, o client tenta abri-lo a cada frame (~17 ms,
+    NO_SUCH_FILE no Procmon) e não renderiza nada.
+  - Par misturado (spr de uma fonte + act de outra) = render deslocado +
+    **crash 0xc0000005 no login** (frame index fora do range do spr).
+- **Cadeia de resolução:**
+  - char-select: `char.robe` do banco (258) → `spriterobename.lub` →
+    `data\sprite\·Îºê\c_demi_freyja_wing\¿©\` (spr+act Demi Freyja fem).
+  - in-game: **View do item equipado** (`item_db.yml` 2501 Hood,
+    View: 56) → `data\sprite\·Îºê\wings_of_raguel\` — spr de nível de
+    pasta = spr Demi Freyja (290323 B); subpasta `¿©\` com os 4 arq fem;
+    `³²\` com o stock WoR masculino.
+  - O **sex do char no banco importa**: com `sex='M'` o client consultava
+    os sprites `³²\` masculinos; trocado para `F`.
+- **Viewid 258 fora do range 1..128 não renderiza in-game**, mesmo com
+  arquivos carregando OK (o override `spriterobename.lub` na pasta data
+  é lido como fonte Lua e funciona no char-select). Suspeita para item
+  com id próprio: patch NEMO AddCLSRobe + lubs em `lua files\cls\` —
+  **não testado**, passo futuro.
+- **Diagnóstico**: Procmon gravando `.pml` + `procmon-parser`
+  (`log.process.process_name`, `log.date()` é método). Scripts one-shot
+  de análise na raiz do repo (untracked): `wor_pml.py`, `analisa_pml.py`,
+  `parse_f.py`, `acha_cls.py`, `acha_wor.py`, `panorama_pml.py`,
+  `sprites_pml.py`.
+- **Checklist de item custom (passo futuro registrado a pedido):**
+  server db (item + view/robe) → sprites na pasta data (lembrar do
+  `<pasta>.spr` de nível de pasta!) → lubs (`spriterobename` e, p/ id
+  >128, `lua files\cls\` + AddCLSRobe) → `iteminfo` do cliente → GRF.
+
 ## Como regenerar cada entregável
 
 | Entregável | Como |
@@ -100,6 +144,11 @@ nenhuma tool de leitura depende de caminho fixo.
   pipeline para ele.
 - Preview local dos batches: `python -m http.server 8734` com cwd
   `tools/data` (`/jobs.html`, `/candidatos.html`).
+- RO stock: root do MariaDB local sem login (recuperação via
+  `--skip-grant-tables`, pendente); senha do user `rathena` rotacionada.
+  **Nunca ler arquivos de credenciais.**
+- Item custom com id/view próprio (>128) in-game: depende de testar
+  AddCLSRobe + lubs de classe (ver seção acima).
 
 ## Limpeza de 2026-06 (o que saiu e por quê)
 
