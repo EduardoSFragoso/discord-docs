@@ -159,7 +159,48 @@ Ferramentas:
 Validação: por render de composição com `act_reader` (corpo + capa +
 cabeça) e/ou teste in-game em server local.
 
-## 3. Scripts históricos
+## 3. Servidor de jogo (WarpGate + rAthena)
+
+Setup em produção caseira: client `G:\WarpGate` (Ragexe 2025-07-16
+patcheado com o perfil recomendado do WARP0716) contra rAthena local
+(`C:\Users\<usuario>\Documents\Projects\rathena`, PACKETVER 20250716).
+
+### Subir o servidor
+
+1. **MariaDB**: serviço do Windows (`mysqld.exe`), precisa estar rodando
+   antes de tudo (`Get-Service` / `services.msc`). O rAthena conecta nele
+   com credenciais em `conf/inter_athena.conf` (nunca versionadas).
+2. **rAthena**: duplo clique em `subir_servidor.bat` na raiz do rAthena —
+   abre login (porta 6900), char (6121) e map em janelas próprias.
+   Binários em `rathena/*.exe` já compilados (CMake; logs de build em
+   `build_log*.txt`). Rodar de dentro da sessão do agente **não**:
+   os processos morrem quando o app reinicia — use sempre o `.bat`.
+3. **Client**: `G:\WarpGate\2025-07-16_Ragexe_175220998_clientinfo_patched.exe`.
+   O `DATA.INI` aponta só para `data.grf`; customizações vão como arquivos
+   soltos em `G:\WarpGate\data\` (o patch `DataFolderFirst` do WARP lê a
+   pasta antes do GRF).
+
+### Ordem de diagnóstico quando "não conecta"
+
+`mysqld` rodando? → as 3 janelas do rAthena abertas e sem erro no console?
+→ login na 6900 aceitou o char-server? (console do login mostra
+"Connection of the char-server accepted"). O caso já visto: binários
+recompilados e ninguém subiu os servers.
+
+### Onde ficam as customizações do jogo
+
+| O quê | Onde |
+|---|---|
+| Itens novos (server) | `rathena\db\import\item_db.yml` (gitignored) |
+| Nomes/sprites de item (client) | `G:\WarpGate\SystemEN\itemInfo_C.lua` (`tbl_custom`) |
+| Sprites/ícones soltos | `G:\WarpGate\data\` (nomes coreanos em **mojibake cp949→cp1252**) |
+| Manifest de patches WARP | `G:\Download\WARP0716\Outputs\<exe>_patched.epi` |
+| Sprites da asa custom | `G:\WarpGate\data\sprite\·Îºê\c_demi_freyja_wing\` (robe/char-select), `...\¾Ç¼®\c_demi_freyja_wing.spr/.act` (render in-game), `...\¾ÆÀÌÅÛ\` (sprite de drop) |
+
+Detalhes, mecanismos descobertos e armadilhas: [handoff.md](handoff.md).
+
+
+## 4. Scripts históricos
 
 `tools/custom_v2_index.py`, `custom_v2_round2.py`, `idx_fresh_official.py`
 e `cross_validate.py` são one-shot que geraram os índices commitados em
@@ -167,7 +208,7 @@ e `cross_validate.py` são one-shot que geraram os índices commitados em
 de novo se os GRFs de referência existirem. Não fazem parte do fluxo
 normal.
 
-## 4. O que é re-extratável (e de onde)
+## 5. O que é re-extratável (e de onde)
 
 - Os índices em `tools/data/grf_index/` são **commitados** e sobrevivem
   mesmo sem os GRFs: basta o payload do GRF (`seek(srcpos+0x2E)` →
@@ -180,7 +221,7 @@ normal.
   (baixados da nuvem) e ajuste a constante do data.grf no topo dos
   geradores de meme — nenhuma tool depende de caminho fixo.
 
-## 5. Referências
+## 6. Referências
 
 Tudo que o projeto usou de verdade ou se baseou. Links de consumo pontual
 (item a item do divine-pride, etc.) ficam nos docs onde são usados.

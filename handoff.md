@@ -157,15 +157,46 @@
   montarias (montaria = variante `_riding` do job); `shadowtable.lub` é
   `ShadowFactorTable` (fator visual), não ids. Hat effects
   (`hateffectinfo\*.lub`) não extraídos — passo futuro.
-- **Item custom (parte 2)**: item próprio no lugar do Hood stopgap —
-  id **30000** (livre no client e no rAthena; 29001 colidia com o kRO),
-  AegisName `Asa_Demi_Freyja`, View 258, no `db/import/item_db.yml` do
-  rAthena (gitignored). Lado client: `SystemEN\itemInfo_C.lua`
-  (`tbl_custom[30000]` — mecanismo oficial, patch `CustomItemInfoLub`
-  do perfil recomendado aponta pro `SystemEN\itemInfo.lua`) e ícone
-  oficial `c_demi_freyja_wing.bmp` solto em
-  `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½º\item\`. Equips sem entrada no iteminfo
-  mostram nome de outro item e **crasham ao equipar**.
+- **Item custom (parte 2, FECHADO)**: item próprio **30000** (livre no
+  client e no rAthena; 29001 colidia com o kRO), AegisName
+  `Asa_Demi_Freyja`, **`Costume_Garment: true`** + View 258 no
+  `db/import/item_db.yml` do rAthena (gitignored) → equipa na aba
+  **Costume**. Lado client: `SystemEN\itemInfo_C.lua`
+  (`tbl_custom[30000]`, `costume = true` — patch `CustomItemInfoLub`)
+  e, soltos em `G:\WarpGate\data\`:
+  `texture\À¯ÀúÀÎÅÍÆäÀÌ½º\item\`+`collection\c_demi_freyja_wing.bmp`
+  (ícone), `sprite\¾ÆÀÌÅÛ\c_demi_freyja_wing.spr/.act` (drop, extraído
+  do official) e `sprite\¾Ç¼®\c_demi_freyja_wing.spr/.act` (render
+  in-game — spr do nível da pasta da robe + act `elemetal_master_¿©`).
+  Equips sem entrada no iteminfo mostram nome de outro item e **crasham
+  ao equipar**.
+- **Como o client 2025 renderiza garment equipado (descoberta via
+  Procmon, contraintuitiva)**: NÃO usa o sistema de robe/view —
+  480252 (ClassNum 156 no iteminfo), 20619 (view 150, costume oficial do
+  Latam) e o próprio Hood/raguel 56 **não renderizam in-game**. O caminho
+  real é o de acessório: `sprite\¾Ç¼®\<identifiedResourceName>.spr` +
+  `.act` (loose-aware). Faltando arquivo → dialog `Spr:: Cannot Find
+  File` (caminho no dialog sai SEM a barra: `sprite¾Ç¼®\...`); faltando
+  **sprite de drop** (`sprite\¾ÆÀÌÅÛ\<res>.spr/.act`) ou ícone → o client
+  re-tenta a cada frame e o jogo **trava** (loop visto no Procmon).
+  Char-select continua usando robe por view (`char.robe` →
+  `spriterobename` → pasta `·Îºê`), por isso a asa aparece lá mesmo sem
+  o par `¾Ç¼®`. Tabelas `spriterobeid`/`spriterobename` do data.grf estão
+  íntegras (258 mapeado) — não é asset nem tabela faltando. Não é patch
+  WARP: nenhum patch de robe/QoL 2026 no manifest (checado no `.epi`).
+  View > 128 não é limite (oficial usa 258 e 302).
+- **Armadilha nova de mojibake**: a árvore de texturas do `data.grf` do
+  WarpGate tem uma cópia com nome corrompido (`¯ÀúÀÎÅÍÆäÀÌ½º\` na raiz,
+  byte inicial deslocado) — ícones/collections de vários itens oficiais
+  (20619, 480252...) são inalcançáveis no GRF; a pasta boa
+  (`data\texture\유저인터페이스\`) existe mas faltam os bmps novos. Solução:
+  extrair os bmps do `official_decoded.grf` e soltar em
+  `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½º\` (mojibake correto).
+- **Operação do servidor**: MariaDB = serviço do Windows; rAthena sobe
+  com `subir_servidor.bat` (3 janelas: login 6900, char 6121, map).
+  **Nunca subir os servers de dentro da sessão do agente** — morrem
+  quando o app reinicia. Servers "caídos" após recompilação = só subir
+  de novo.
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado.
   Fonte pequena também pendente (patch de fonte do WARP0716).
@@ -174,10 +205,24 @@
   one-shots da sessão viraram tools: `pml_filtra.py` (traces) e
   [`tools/lub_reader.py`](tools/lub_reader.py) (bytecode Lua dos lubs,
   incl. busca de viewid por nome de pasta).
-- **Checklist de item custom (passo futuro registrado a pedido):**
-  server db (item + view/robe) → sprites na pasta data (lembrar do
-  `<pasta>.spr` de nível de pasta!) → lubs (`spriterobename` e, p/ id
-  >128, `lua files\cls\` + AddCLSRobe) → `iteminfo` do cliente → GRF.
+- **Checklist de item custom (atualizado com o que funcionou de fato):**
+  1. Server: item no `db/import/item_db.yml` (costume →
+     `Costume_Garment: true`; `View` mantém o robe id pra compat, mas o
+     client 2025 não o usa no render in-game).
+  2. Ícones: `texture\À¯ÀúÀÎÅÍÆäÀÌ½º\item\<res>.bmp` +
+     `collection\<res>.bmp` soltos (se não existirem no data.grf).
+  3. Sprite de drop: `sprite\¾ÆÀÌÅÛ\<res>.spr/.act` soltos — **sem eles
+     o jogo trava** (loop por frame), não dá só erro.
+  4. Render in-game: `sprite\¾Ç¼®\<res>.spr` (pode ser o spr de nível da
+     pasta da robe) + `.act` soltos.
+  5. Char-select (robe): pasta completa `sprite\·Îºê\<res>\` com
+     `<res>.spr` de nível de pasta + subpastas `¿©`/`³²`.
+  6. iteminfo: `SystemEN\itemInfo_C.lua` `tbl_custom[id]` (nome, res,
+     `costume`). Restart do client pra reler.
+  Tudo com nomes coreanos em mojibake. Id novo: conferir livre no
+  `ids_itens_client2025.json` (itemInfo.lua, não o lub do GRF) e no
+  item_db do rAthena. Não precisa de `cls\`/AddCLSRobe nem de lubs de
+  robe — o client 2025 não usa o caminho de robe para itens equipados.
 
 ## Como regenerar cada entregável
 
