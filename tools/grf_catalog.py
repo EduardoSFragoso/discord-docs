@@ -12,6 +12,7 @@ O caminho real dos GRFs e passado em tempo de uso (resolucao por pasta):
 
 Para recriar o catalogo: python tools/grf_catalog.py --rebuild
 """
+import gzip
 import json
 import os
 import sys
@@ -19,8 +20,11 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
+from json_idx import abrir, carregar  # noqa: E402  (le .json ou .json.gz)
+
 IDX_DIR = os.path.join(AQUI, "data", "grf_index")
-CATALOG = os.path.join(IDX_DIR, "catalog.json")
+CATALOG = os.path.join(IDX_DIR, "catalog.json")      # legado (leitura)
+CATALOG_GZ = os.path.join(IDX_DIR, "catalog.json.gz")  # formato atual
 
 # ordem de prioridade para resolucao (primeiro GRF da lista vence):
 # game e o cliente vivo; custom/v2 tem conteudo novo; classic tem legados;
@@ -33,9 +37,9 @@ def rebuild():
     grfs = {}
     files = {}
     for fn in sorted(os.listdir(IDX_DIR)):
-        if not fn.endswith(".full.json"):
+        if not (fn.endswith(".full.json") or fn.endswith(".full.json.gz")):
             continue
-        d = json.load(open(os.path.join(IDX_DIR, fn), encoding="utf-8"))
+        d = carregar(os.path.join(IDX_DIR, fn))
         nome = d["grf"]  # basename (indices novos); fallback p/ antigos
         if os.sep in nome or "/" in nome:
             nome = os.path.basename(nome)
@@ -49,9 +53,9 @@ def rebuild():
     for f in files:
         files[f].sort(key=chave)
     cat = {"grfs": grfs, "prioridade": PRIORIDADE, "files": files}
-    with open(CATALOG, "w", encoding="utf-8") as f:
+    with gzip.open(CATALOG_GZ, "wt", encoding="utf-8") as f:
         json.dump(cat, f, ensure_ascii=False)
-    print(f"catalogo: {len(grfs)} grfs, {len(files)} arquivos -> {CATALOG}")
+    print(f"catalogo: {len(grfs)} grfs, {len(files)} arquivos -> {CATALOG_GZ}")
 
 
 def resolver(nome_grf, pasta):

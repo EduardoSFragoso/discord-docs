@@ -103,7 +103,8 @@ só rodam de novo se você recriar os GRFs/pastas de referência.
 ## Convenções do ecossistema
 
 - **Índices** (`tools/data/grf_index/`, commitados com `-f`, incluindo os
-  `.full.json` e o `catalog.json`):
+  `.full.json.gz` e o `catalog.json.gz` — gzip -9; leitura sempre por
+  [`json_idx.py`](json_idx.py), que aceita `.json` e `.json.gz`):
   leves: `nome cp949 unicode → [srcpos, srclen, saligned, declen, ftype]`;
   full: mesmo registro + snapshots de tabela e stats por extensão/pasta;
   payload = `seek(srcpos + 0x2E) → saligned bytes → zlib → declen`.

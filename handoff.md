@@ -220,7 +220,7 @@
   6. iteminfo: `SystemEN\itemInfo_C.lua` `tbl_custom[id]` (nome, res,
      `costume`). Restart do client pra reler.
   Tudo com nomes coreanos em mojibake. Id novo: conferir livre no
-  `ids_itens_client2025.json` (itemInfo.lua, não o lub do GRF) e no
+  `ids_itens_client2025.json.gz` (itemInfo.lua, não o lub do GRF) e no
   item_db do rAthena. Não precisa de `cls\`/AddCLSRobe nem de lubs de
   robe — o client 2025 não usa o caminho de robe para itens equipados.
 

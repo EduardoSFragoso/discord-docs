@@ -83,11 +83,11 @@ def _localiza_grfs(pasta):
 
 def main():
     arquivos, opts = _args(sys.argv[1:])
-    if not os.path.exists(CATALOGO):
+    if not (os.path.exists(CATALOGO) or os.path.exists(CATALOGO + ".gz")):
         sys.exit(f"catalogo nao encontrado ({CATALOGO}); rode: "
                  "python tools/grf_catalog.py --rebuild")
-    import json
-    catalogo = json.load(open(CATALOGO, encoding="utf-8"))
+    from json_idx import carregar
+    catalogo = carregar(CATALOGO)
     ordem = _prioridade(catalogo)
 
     if opts["--listar"]:

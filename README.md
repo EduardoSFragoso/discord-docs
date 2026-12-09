@@ -53,9 +53,12 @@ python tools/grf_index.py build arquivo.grf saida.json
 # índice COMPLETO, inclusive repacks com tabela partida em snapshots
 python tools/grf_index_full.py arquivo.grf saida.json
 #   saída padrão: tools/data/grf_index/<nome>.full.json
+#   (versionado como .json.gz — depois de gerar, gzip -9 -k e remova o solto)
 
-# catálogo unificado de todos os *.full.json — sem caminho fixo:
+# catálogo unificado de todos os *.full.json[.gz] — sem caminho fixo:
 python tools/grf_catalog.py --rebuild
+#   escreve catalog.json.gz; os leitores (grf_catalog/pega) aceitam
+#   .json e .json.gz via tools/json_idx.py
 # resolver/extractor: diz de qual GRF da pasta veio cada arquivo
 python tools/grf_catalog.py <pasta_com_os_grfs> data\sprite\몬스터\baphomet.spr
 
