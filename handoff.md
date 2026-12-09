@@ -90,11 +90,11 @@
   é lido como fonte Lua e funciona no char-select). Suspeita para item
   com id próprio: patch NEMO AddCLSRobe + lubs em `lua files\cls\` —
   **não testado**, passo futuro.
-- **Diagnóstico**: Procmon gravando `.pml` + `procmon-parser`
-  (`log.process.process_name`, `log.date()` é método). Scripts one-shot
-  de análise na raiz do repo (untracked): `wor_pml.py`, `analisa_pml.py`,
-  `parse_f.py`, `acha_cls.py`, `acha_wor.py`, `panorama_pml.py`,
-  `sprites_pml.py`.
+- **Diagnóstico**: Procmon gravando `.pml` + [`tools/pml_filtra.py`](tools/pml_filtra.py)
+  (precisa `pip install procmon-parser`; `log.date()` é método). Os
+  one-shots da sessão viraram tools: `pml_filtra.py` (traces) e
+  [`tools/lub_reader.py`](tools/lub_reader.py) (bytecode Lua dos lubs,
+  incl. busca de viewid por nome de pasta).
 - **Checklist de item custom (passo futuro registrado a pedido):**
   server db (item + view/robe) → sprites na pasta data (lembrar do
   `<pasta>.spr` de nível de pasta!) → lubs (`spriterobename` e, p/ id
