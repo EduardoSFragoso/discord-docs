@@ -17,22 +17,20 @@ My custom item 30000 had ClassNum = 0 in its iteminfo entry (itemInfo_C.lua, Cus
 
 So: an equipped garment renders via the robe path for everyone, self-view included, as long as the iteminfo entry carries the robe's ClassNum. The 악세 request only happens when ClassNum doesn't point at a robe — worth knowing for anyone adding custom garments.
 
-## Post B — freeze por drop sprite não shipada (final, <2000 chars)
+## Post B  freeze por drop sprite não shipada (versão do usuário, revisada 2026-12-10)
 
-Stock reproduction of the 480252 freeze, on the current 2026-12-04 build (WARPGATE 1.0.15, content date under CLIENT: December 4, 2026; data.grf [CONFIRMAR: passed launcher verification?]).
+Stock reproduction of the 480252 freeze, on the current 2026-12-04 build (WARPGATE 1.0.15, content date under CLIENT: December 4, 2026; data.grf verified: yes, 2026-12-04 per WARPGATE's clientgrf manifest)
 
-Finding: when an item's drop sprite isn't shipped in data.grf, a stock client gets stuck in an endless loop of "Spr:: Cannot Find File" popups — every OK click spawns another one, and the game stays unusable until the process is killed. Nothing named c_mystical_wing ships in the 12/04 data.grf under any name (my indexer now parses the 0x300 "Event Horizon" table correctly — 264,105 entries, matching GRF Editor).
+Server: rAthena 1c33058 (2026-12-02), Renewal, no source changes other than PACKETVER 20250716 in src/custom/defines_pre.hpp
 
-The item itself: stock rAthena defines Costume Mystery Wing (480252) as a Costume_Garment with View 156, resource name C_Mystical_Wing — the server hands out an item whose files aren't in the shipped data.grf.
+Account: 2000000, in a server-side GM group (needed for @item). The stock clientinfo.xml lists it as <admin>2000000</admin>, and I removed that line. Disable GM sprite was not ticked (Recommended profile only). LANG: Renewal 2025-07-16 from warpgate
 
 Steps, verified on a 100% fresh gate:
 
-1. Brand-new WARP install of the 2025-07-16 client + game content from the catalog.
-2. Recommended patches only (GRFsFromIni, DataFolderFirst, CustomItemInfoLub, TranslateClient).
-3. No custom loose files, itemInfo_C.lua untouched (empty template).
-4. A GM-group account (server-side groups.yml) that is NOT listed under `<admin>` in clientinfo.xml — stock groups.yml gives group 0 only @changedress/@resurrect, so a plain account can't run @item. (A groups.yml edit, a script, or a second account also works.)
-5. @item 480252 and equip.
+* Brand-new WARP install of the 2025-07-16 client + game content from the catalog.
+* Recommended patches only (GRFsFromIni, DataFolderFirst, CustomItemInfoLub, TranslateClient).
+* No custom loose files, itemInfo_C.lua untouched (empty template).
+* @item 480252 - the item lands in the inventory and the client logs a complaint in chat (Procmon: the icon request item\c_mystical_wing.bmp fails in both loose data\ and the GRF), but no popup yet.
+* Equip it from the inventory - the popup loop starts: "Spr:: Cannot Find File : sprite아이템\c_mystical_wing.spr" (path printed as shown, no separator), every OK click spawns another popup, and the game stays unusable until the process is killed. Procmon: the drop sprite/act requests repeat with every popup.
 
-Result: "Spr:: Cannot Find File : sprite아이템\c_mystical_wing.spr" popup loop — every OK spawns a new popup, game unusable until killed.
-
-Procmon trace as proof: the icon (item\c_mystical_wing.bmp) and drop sprite/act requests fail in both loose data\ and the GRF, repeating forever. The texture tree itself is healthy — ordinary items ship and render icon, collection and drop sprite fine (Red Potion, Jellopy), so this is specifically about the missing drop sprite, not broken textures.
+Finding: nothing named c_mystical_wing ships in the 12/04 data.grf under any name (my 0x300 parser now lists 264,105 entries, matching GRF Editor). The texture tree itself is healthy - ordinary items ship and render icon, collection and drop sprite fine (Red Potion, Jellopy). So this is not broken textures: a stock client gets stuck in an endless "Spr:: Cannot Find File" popup loop when an item's drop sprite simply isn't shipped - stock rAthena hands out Costume Mystery Wing (480252, Costume_Garment, View 156, resource name C_Mystical_Wing) whose files don't exist in the shipped archive.
