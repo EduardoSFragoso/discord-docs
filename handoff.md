@@ -290,7 +290,8 @@
   ficam no histórico do git (arquivo `posts-discord.md` removido após
   a publicação).
 - **GRF do Latam instalado** (formato "Event Horizon", com b64+CSV
-  próprio): só abre via GRF Editor (extração descartada).
+  próprio): só abre via GRF Editor — extraiu direitinho, o destino da
+  extração fica a critério de quem for extrair.
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado. O
   catálogo do WARP0716 não tem patch contra isso (os de "zoom" são só
