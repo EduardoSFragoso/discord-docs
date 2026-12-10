@@ -16,6 +16,10 @@ Ler um GIF carrega todos os frames na janela de contexto e **explode a sessão i
 - Quando a análise precisar de Procmon, Process Hacker, instaladores, `reg add` em HKLM etc., prepare o comando exato e peça **para o usuário** executar (um passo por mensagem).
 - O agente pode **analisar** os artefatos gerados por essas ferramentas (ex.: parsear `.PML` com Python, ler CSVs) sem restrição — a proibição é de **executar** a ferramenta.
 
+## ⚠️ WarpGate é SOMENTE instalador
+
+**WarpGate não tem launcher, não tem editor, não tem nada além do instalador do WARP0716.** Não sugerir "abrir pelo WarpGate", "editar patch no WarpGate" etc. O cliente de teste é o exe `2025-07-16_Ragexe_*_clientinfo_patched.exe`, aberto por duplo clique.
+
 ## ⚠️ Um passo por vez em tarefas interativas com o usuário
 
 Quando o andamento depende de o usuário executar algo na máquina dele (instaladores, janelas, HeidiSQL, testes in-game), **dê apenas UM passo por mensagem** e espere a confirmação/resultado dele antes de falar o próximo. Não empilhe instruções futuras ("depois disso, faça X", "quando terminar, me mande Y") — o próximo passo só sai quando o atual terminar.
