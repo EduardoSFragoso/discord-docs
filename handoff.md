@@ -258,7 +258,15 @@
   lista o 480252 em todos os servers regionais (bRO, dpRO, iRO, LATAM,
   kROZ etc.) — menos no kRO — o item nunca entrou no item DB do kRO,
   então o grf baseado em kRO nunca teve razão de ter os assets dele
-  (evidência de item DB, não de conteúdo de arquivo). `grf_catalog.py` ganhou fix pré-existente (extrair()
+  (evidência de item DB, não de conteúdo de arquivo). Ressalva (2026-12-10): o
+  `official_decoded.grf` — o complemento do kRO: tudo que
+  não está no kRO. Validado com o próprio 480252 — ele tem lá os
+  4 tipos de asset: a pasta de robe completa `sprite\로브\c_mystical_wing\`
+  (712 arquivos, todos os jobs, 남/여, `_riding`), o par de drop
+  `sprite\아이템\c_mystical_wing.spr/.act` e ícone + collection em
+  `texture\유저인터페이스\` — todos lendo com magic certo (`SP`/`AC`/`BM`).
+  É a fonte pra assets de itens regionais (não-kRO) que o data.grf
+  do WARP não shipa. `grf_catalog.py` ganhou fix pré-existente (extrair()
   lia o `catalog.json` cru; agora usa `json_idx.carregar` no `.gz`);
   `pega.py` validado; regressão no `official_decoded.grf` (0x200,
   186.507 entradas, spr de 290.323 B com magic `SP`) ok. Posts A e B enviados ao #community-support em 2026-12-10; os textos
