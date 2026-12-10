@@ -19,16 +19,19 @@ So: an equipped garment renders via the robe path for everyone, self-view includ
 
 ## Post B — freeze por drop sprite não shipada (final, <2000 chars)
 
-Stock reproduction of the 480252 freeze, on the current 2026-12-04 build.
+Stock reproduction of the 480252 freeze, on the current 2026-12-04 build (WARPGATE 1.0.15, content date under CLIENT: December 4, 2026; data.grf [CONFIRMAR: passed launcher verification?]).
 
-Finding: when an item's drop sprite isn't shipped in data.grf, a stock client gets stuck in an endless loop of "Spr:: Cannot Find File" popups — every OK click spawns another one, and the game stays unusable until the process is killed. Nothing named c_mystical_wing ships in the 12/04 archive under any name (my indexer now parses the 0x300 "Event Horizon" table correctly — 264,105 entries, matching GRF Editor).
+Finding: when an item's drop sprite isn't shipped in data.grf, a stock client gets stuck in an endless loop of "Spr:: Cannot Find File" popups — every OK click spawns another one, and the game stays unusable until the process is killed. Nothing named c_mystical_wing ships in the 12/04 data.grf under any name (my indexer now parses the 0x300 "Event Horizon" table correctly — 264,105 entries, matching GRF Editor).
+
+The item itself: stock rAthena defines Costume Mystery Wing (480252) as a Costume_Garment with View 156, resource name C_Mystical_Wing — the server hands out an item whose files aren't in the shipped data.grf.
 
 Steps, verified on a 100% fresh gate:
 
 1. Brand-new WARP install of the 2025-07-16 client + game content from the catalog.
 2. Recommended patches only (GRFsFromIni, DataFolderFirst, CustomItemInfoLub, TranslateClient).
-3. No custom loose files, itemInfo_C.lua untouched (empty template), normal account.
-4. @item 480252 and equip.
+3. No custom loose files, itemInfo_C.lua untouched (empty template).
+4. A GM-group account (server-side groups.yml) that is NOT listed under `<admin>` in clientinfo.xml — stock groups.yml gives group 0 only @changedress/@resurrect, so a plain account can't run @item. (A groups.yml edit, a script, or a second account also works.)
+5. @item 480252 and equip.
 
 Result: "Spr:: Cannot Find File : sprite아이템\c_mystical_wing.spr" popup loop — every OK spawns a new popup, game unusable until killed.
 
