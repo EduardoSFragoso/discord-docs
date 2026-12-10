@@ -10,7 +10,7 @@ precisa de extras: `pip install pillow numpy`.
 
 | Tool | O quê | Uso |
 |---|---|---|
-| [`grf_extract.py`](grf_extract.py) | Leitor `.grf` v2xx/v3xx (kRO incluso, com obfuscação de tabela e fallback multi-snapshot p/ GRFs custom tipo Event Horizon) | `from grf_extract import Grf; g = Grf(path); g.read(r'data\sprite\...')` |
+| [`grf_extract.py`](grf_extract.py) | Leitor `.grf` v1xx/v2xx/v3xx + 0x300 "Event Horizon" (kRO incluso, com obfuscação de tabela e fallback multi-snapshot p/ GRFs repackados) | `from grf_extract import Grf; g = Grf(path); g.read(r'data\sprite\...')` |
 | [`grf_index.py`](grf_index.py) | Indexa um GRF em JSON (`nome → [srcpos, srclen, saligned, declen, ftype]`) com nomes cp949 corretos; também extrai por prefixo | `python tools/grf_index.py build <arquivo.grf> <saida.json> [--prefix data\palette]` · `sample` · `extract` |
 | [`grf_pack.py`](grf_pack.py) | Reempacota GRFs num único GRF com nomes corretos: payloads zlib copiados verbatim, dedup por md5, header no layout canônico kRO (o que o GRF Editor aceita sem pedir senha) | `python tools/grf_pack.py <saida.grf> <base.json> [override.json ...]` — o **último** JSON é o primário |
 | [`grf_index_full.py`](grf_index_full.py) | Index completo de qualquer GRF, inclusive repacks com tabela partida: por arquivo salva `[srcpos, srclen, saligned, declen, ftype, [snapshots]]` + stats por extensão/pasta. Saída em `tools/data/grf_index/<nome>.full.json` | `python tools/grf_index_full.py <arquivo.grf> <saida.json>` |

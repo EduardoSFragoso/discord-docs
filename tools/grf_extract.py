@@ -1,6 +1,6 @@
 """Extrator de arquivos de um .grf do Ragnarok direto (leva quebras de nomezinho).
 
-Suporta GRF v2xx/v3xx (header 0x2E, tabela zlib) com a obfuscacao do kRO:
+Suporta GRF v1xx/v2xx/v3xx (header 0x2E, tabela zlib) com a obfuscacao do kRO:
 
   - Header: "Master of Magic\\0" (16B) @0x00, key u32 @0x10, len1 @0x14,
     len2 @0x18, nome 14B @0x1C, campo u32 @0x26 (entrys reais = valor-7),
@@ -12,6 +12,24 @@ Suporta GRF v2xx/v3xx (header 0x2E, tabela zlib) com a obfuscacao do kRO:
     0x04 so os primeiros 20 blocos de 8B cifrados.
   - O "DES" do RO e o pseudo-DES do eAthena/rAthena (des.cpp): tabelas
     fixas, sem chave. Nao e DES padrao.
+
+E o formato 0x300 "Event Horizon" (GRF Editor / grfls.py PR #334):
+
+  - Header continua 46 bytes: assinatura NUL-terminada em 0..15 (comparar
+    so ate o NUL), key 15..30 (sem uso), table offset u64 LE em 30..38
+    relativo ao fim do header (+46), file count u32 em 38..42 VERBATIM
+    (nao e count-7), versao 0x300 em 42..46.
+  - Em table_offset + 46: u32 key_block_length, u32 table compressed,
+    u32 table real, zlib da tabela, key block (se key_block_length > 0).
+  - Entrada: nome nulo-terminado + 21 bytes: srclen u32, saligned u32,
+    declen u32, flags u8, offset u64 (rel. a 0x2E).
+  - Mal-etiquetado: se o high dword do primeiro offset, >> 8, for != 0, o
+    arquivo e um 0x200 etiquetado de 0x300 -> parseia como 0x200
+    (heuristica do GRF Editor; rsu patcher com header "Master of Magic"
+    usa header 0x200 independentemente da versao).
+  - Flag 0x80 "protected": dados decodificados com o key block do fim
+    (nao implementado aqui); nomes sao texto puro. Tipo 0 com
+    compressed == real: arquivo stored (sem zlib), nao diretorio.
 
 Uso:
     python grf_extract.py <arquivo.grf> --list "data\\palette"
@@ -25,6 +43,7 @@ import zlib
 FILE = 0x01
 MIXED = 0x02
 HEADER = 0x04
+PROTECTED = 0x80
 BLOCK = 8
 
 MASK = (0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01)
@@ -176,17 +195,23 @@ class Grf:
     def __init__(self, path):
         self.f = open(path, "rb")
         self.snapshots = []  # so no modo multi-snapshot
+        self.key_block = None  # so no 0x300 com flag 0x80 ("protected")
         h = self.f.read(0x2E)
         # servers costumam renomear o magic ("Event Horizon" etc.); o que
-        # importa e o layout (key/len1/len2/nome em offsets fixos)
-        if h[:15] != b"Master of Magic" and struct.unpack_from(
-                "<I", h, 0x2A)[0] not in (0x100, 0x101, 0x102, 0x103,
-                                          0x200, 0x201, 0x202, 0x203,
-                                          0x300):
-            raise AssertionError("nao e GRF (magic '%s', ver 0x%x)"
-                                 % (h[:15].decode('latin-1'),
-                                    struct.unpack_from("<I", h, 0x2A)[0]))
+        # importa e o layout (key/len1/len2/nome em offsets fixos). A
+        # assinatura e NUL-terminada: comparar so ate o NUL.
+        magic = h[:15].split(b"\x00", 1)[0]
         self.version = struct.unpack_from("<I", h, 0x2A)[0]
+        if magic != b"Master of Magic" and self.version not in (
+                0x100, 0x101, 0x102, 0x103, 0x200, 0x201, 0x202, 0x203,
+                0x300):
+            raise AssertionError("nao e GRF (magic '%s', ver 0x%x)"
+                                 % (h[:15].decode('latin-1'), self.version))
+        # 0x300 com header "Master of Magic" = rsu patcher: usa header 0x200
+        # independentemente da versao (nota do Tokei via GRF Editor).
+        if (self.version == 0x300 and magic != b"Master of Magic"
+                and self._parse_0x300(h)):
+            return
         self.entry_count = struct.unpack_from("<I", h, 0x26)[0]
         self.f.seek(0x2E)
         rl, el = struct.unpack("<II", self.f.read(8))
@@ -245,6 +270,71 @@ class Grf:
             print(f"  scan: {len(self.snapshots)} snapshots, "
                   f"uniao = {len(self.entries)} arquivos")
         self._real_count = self.entry_count - 7
+
+    def _parse_0x300(self, h):
+        """Parseia GRF versao 0x300 ("Event Horizon", formato do GRF Editor).
+
+        Retorna True em caso de sucesso; False deixa o __init__ cair no
+        caminho 0x200 (arquivo mal-etiquetado com header 0x200 etc.).
+        """
+        table_offset = struct.unpack_from("<Q", h, 30)[0]  # rel. a 0x2E
+        self.entry_count = struct.unpack_from("<I", h, 38)[0]  # verbatim
+        try:
+            self.f.seek(0x2E + table_offset)
+            key_block_len, comp, real = struct.unpack("<III", self.f.read(12))
+            d = zlib.decompressobj()
+            table = d.decompress(self.f.read(comp)) + d.flush()
+        except (struct.error, zlib.error, OSError):
+            return False
+        if len(table) < real:
+            return False
+        table = table[:real]
+        if key_block_len:
+            self.key_block = self.f.read(key_block_len)
+        self.entries = {}
+        mis_tagged = False
+        ofs = 0
+        n = len(table)
+        while ofs < n - 21:
+            end = table.find(b"\x00", ofs)
+            if end == -1:
+                break
+            try:
+                try:
+                    fname = table[ofs:end].decode("cp949")
+                except UnicodeDecodeError:
+                    # bytes fora do cp949: latin-1 preserva 1:1
+                    fname = table[ofs:end].decode("latin-1")
+                srclen, saligned, declen = struct.unpack_from(
+                    "<III", table, end + 1)
+                ftype = table[end + 13]
+                (offset,) = struct.unpack_from("<Q", table, end + 14)
+            except (struct.error, ValueError):
+                break
+            if ofs == 0 and (offset >> 32) >> 8:
+                # high dword do offset >> 8 != 0: e um 0x200 etiquetado de
+                # 0x300 -> reparsa a mesma tabela como 0x200 (heuristica do
+                # GRF Editor).
+                mis_tagged = True
+                break
+            if (ftype & (FILE | PROTECTED)) or (
+                    ftype == 0 and 0 < srclen == declen):
+                # tipo 0 com compressed == real: arquivo stored (sem zlib),
+                # nao diretorio
+                self.entries[fname] = (srclen, saligned, declen,
+                                       offset + 0x2E, ftype)
+            ofs = end + 22
+        if mis_tagged:
+            self.entries = {}
+            self._parse_table(table)
+            if not self.entries:
+                return False
+            self._real_count = self.entry_count - 7
+            return True
+        if not self.entries:
+            return False
+        self._real_count = self.entry_count
+        return True
 
     def _parse_table(self, table):
         ofs = 0
@@ -363,10 +453,16 @@ class Grf:
         if self.snapshots:
             return self._read_via_snapshots(name)
         srclen, saligned, declen, srcpos, ftype = self.entries[name]
+        if ftype & PROTECTED:
+            raise NotImplementedError(
+                "entrada 'protected' (flag 0x80) do 0x300 requer decodificacao "
+                "com o key block do fim do arquivo; ainda nao implementado")
         self.f.seek(srcpos)
         data = self.f.read(saligned)
         if ftype & (MIXED | HEADER):
             data = grf_decode(data, declen, ftype)
+        if not (ftype & FILE) and srclen == declen:
+            return data[:srclen]  # 0x300: arquivo stored, sem zlib
         return zlib.decompress(data[:srclen])
 
 

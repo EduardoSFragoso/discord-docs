@@ -71,7 +71,7 @@ def extrair(pasta, alvos, saida=None):
     escolhendo automaticamente o GRF de maior prioridade que tiver o
     arquivo. Devolve dict {arquivo: (grf, caminho_local)}."""
     from grf_extract import Grf
-    cat = json.load(open(CATALOG, encoding="utf-8"))
+    cat = carregar(CATALOG_GZ)
     abertos = {}
     onde = {}
     for nome_grf in cat["grfs"]:

@@ -185,76 +185,72 @@
   que o rAthena stock não manda nada apontando pra `¾Ç¼®` (canal de robe
   só carrega o View). Headgears oficiais moram em `¾Ç¼®»ç¸®\³²|¿©\` com
   prefixo de gênero — forma de caminho diferente.
-- **Ativos faltando = loop de popup, não retry silencioso**: faltando
-  ícone (`item\<res>.bmp`) ou drop (`¾ÆÀÌÅÛ\<res>.spr/.act`), o client
+- **Ativos faltando = loop de popup, não retry silencioso**: o client
   entra em **loop infinito de popup** `Spr:: Cannot Find File` (cada OK
-  gera outro; caminho no dialog sai SEM a barra) e o jogo fica inutilizável
-  até matar o processo — confirmado em gate 100% fresco com 480252
-  (trace3). Robe faltando no char-select dá o mesmo loop (char com robe
+  gera outro; caminho no dialog sai SEM a barra) e o jogo fica
+  inutilizável até matar o processo — confirmado em gate 100% fresco com
+  480252 (trace3), onde ícone e drop sprite faltavam juntos; o gatilho
+  confirmado do loop é o **drop sprite não shipada** (framing do Post B;
+  ícone faltando sozinho não foi testado isolado). Robe faltando no char-select dá o mesmo loop (char com robe
   sem sprites no grf não loga). **Recuperação via DB** (char offline):
   `UPDATE inventory SET equip = 0 WHERE nameid = X;` /
   `DELETE FROM inventory WHERE nameid IN (...);` e **também**
   `UPDATE `char` SET robe = 0 WHERE ...` (o look da robe fica salvo na
   tabela `char` e o char-server reenvia no char-select mesmo sem item).
-- **Armadilha do mojibake no data.grf (atualizado 2026-12-09)**: o grf
-  shipa a árvore de texturas com nome corrompido (`¯ÀúÀÎÅÍÆäÀÌ½º\` na
-  raiz, primeiro byte descartado + `0x73` anexado; 28.981 entradas) —
-  ícones/collections inalcançáveis. **No grf atual do catálogo
-  (2026-12-04) a situação piorou**: não existe árvore com nome bom
-  (`texture\유저인터페이스\item\` = 0 arquivos no grf e nada no conteúdo
-  solto) e drops básicos (jellopy) também não estão alcançáveis —
-  conteúdo 04/12 reconhecidamente incompleto (Discord deles). Solução
-  dos ícones segue a mesma: extrair do `official_decoded.grf` e soltar
-  em `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½ós\` (mojibake correto). **O launcher
-  só serve o grf 04/12** (download completo de 3,9 GB como
-  `data.grf.wgpart`) e **atualiza o `data.grf` in-place sozinho** (o
-  WarpGate foi atualizado dessa forma em 09/12 07:53); não há canal
-  estável — o "16/07/25" do catálogo é client + game content, o grf vem
-  sempre o mais novo. Gate fresco de teste: instalar, patchear
-  Recommended, e pausar o download do update se quiser congelar o grf
-  de instalação; `data.grf.wgpart` só vira GRF quando o download
-  completa (ledger de 58 segmentos).
+- **Mojibake CP949 continua sendo a regra no client 2025** (WARP0716):
+  arquivos soltos em `data\` só são achados se os nomes de pasta/arquivo
+  coreanos estiverem em mojibake (`로브`→`·Îºê`, `여`→`¿©`, `남`→`³²`) —
+  o client abre pela API ANSI do Windows. Nome coreano Unicode de verdade
+  = "Cannot find File" (desta vez com popup de erro, melhor que o
+  silencioso do 2022). Dentro do GRF os paths da tabela têm que estar em
+  cp949 (o `grf_pack.py` já faz isso). **O grf 04/12 (0x300) shipa a
+  árvore de ícones com nome coreano bom** (`texture\유저인터페이스\item\`,
+  10.597 bmps) — a "árvore corrompida `¯ÀúÀÎÅÍÆäÀÌ½º`" era real só no grf
+  antigo de 4,49 GB (pre-1.0.15); no 04/12 era fantasma do parser velho.
+  O conteúdo 04/12 tem furos reais, mas de sprites: ex. 480252 não tem
+  ícone/drop/act sob nenhum nome (viral no Post B). **O launcher só serve
+  o grf mais novo** (download completo de 3,9 GB como `data.grf.wgpart`)
+  e **atualiza o `data.grf` in-place sozinho** (o WarpGate foi atualizado
+  dessa forma em 09/12 07:53); não há canal estável — o "16/07/25" do
+  catálogo é client + game content, o grf vem sempre o mais novo. Gate
+  fresco de teste: instalar, patchear Recommended, e pausar o download do
+  update se quiser congelar o grf de instalação; `data.grf.wgpart` só
+  vira GRF quando o download completa (ledger de 58 segmentos).
 - **Operação do servidor**: MariaDB = serviço do Windows; rAthena sobe
   com `subir_servidor.bat` (3 janelas: login 6900, char 6121, map).
   **Nunca subir os servers de dentro da sessão do agente** — morrem
   quando o app reinicia. Servers "caídos" após recompilação = só subir
   de novo.
-- **PENDÊNCIA ATIVA — suporte a GRF 0x300 ("Event Horizon") no
-  `tools/grf_extract.py`**: o data.grf do catálogo atual (2026-12-04)
-  usa o formato 0x300 do GRF Editor (magic `Event Horizon`, compacto que
-  15 bytes) e nosso leitor não parseia — cai no fallback de snapshots,
-  que mistura tabelas velhas de delta e gera entradas-fantasma (foi daí
-  a contagem errada de "28.981 entradas corrompidas" e "zero ícones com
-  nome bom"; in-game Red Potion tem ícone/collection normais e o LGN Bot
-  vê ~10.600 arquivos em `data\texture\유저인터페이스\item\`). Layout
-  0x300 (fonte: LGN Bot, paste `7a31e4e7a404`, baseado no grfls.py PR
-  #334 e no GRF Editor):
-  - Header: 46 bytes. 0..15 signature NUL-terminada (comparar só até o
-    NUL); 15..30 key (sem uso); 30..38 **table offset u64 LE relativo ao
-    fim do header (+46)**; 38..42 file count u32 **verbatim** (não é
-    count - seed - 7 como no 0x200); 42..46 version = 0x300.
-  - Em table_offset + 46: u32 key_block_length (novo em 0x300), u32
-    table compressed size, u32 table real size, ... tabela zlib, ...
-    key block (key_block_length bytes) logo após o zlib, se nonzero.
-  - Entrada: `nome\0` + 21 bytes: u32 compressed, u32 compressed_aligned,
-    u32 real, u8 flags, **u64 offset (+46)**.
-  - Mis-tagged: se o high dword do offset `>> 8` != 0, é um 0x200
-    etiquetado de 0x300 → parsear como 0x200 (heurística do GRF Editor;
-    com header "Master of Magic", 0x300 usa header 0x200).
-  - Flag 0x80 ("protected"): dados decodificados com o key block do fim;
-    nomes são texto puro — indexador de paths não precisa decriptar.
-  - Tipo 0 com compressed == real: arquivo stored, não diretório.
-  - Validação: comparar contagem de entradas com o GRF Editor; checar
-    que `data\texture\유저인터페이스\item\red_potion.bmp` existe (~10.600
-    bmps nessa pasta) e que a leitura de um bmp (magic `BM`) funciona.
-    `grf_extract.Grf.read()/list_prefix` são os métodos usados pelos
-    demais tools (grf_catalog, pega, lub_reader).
-  - Pós-fix: reescrever o **Post B** pro #community-support sem a
-    alegação de "ícones inalcançáveis" (retratação: era o nosso parser);
-    o achado que fica é "client stock entra em loop infinito de popup
-    quando o drop sprite do item não é shipado" (480252 em gate fresco,
-    trace3) + resposta do bot no paste `7a31e4e7a404` (parte 3). Post A
-    (ClassNum/robe, 963 chars) já está pronto pra postar.
+- **Suporte a GRF 0x300 ("Event Horizon") no `tools/grf_extract.py` —
+  FECHADO (2026-12-10)**: o `Grf` parseia o formato nativo (layout
+  documentado no docstring do módulo; fonte: paste do LGN Bot
+  `7a31e4e7a404`, baseado no grfls.py PR #334 e no GRF Editor). Inclui a
+  heurística de 0x200 mal-etiquetado (high dword do primeiro offset,
+  `>> 8`, != 0 → reparsa como 0x200), header "Master of Magic" + 0x300 →
+  header 0x200 (rsu patcher), tipo 0 com compressed == real = arquivo
+  stored, e flag 0x80 "protected" indexada mas não decifrada (read()
+  levanta NotImplementedError; nomes são texto puro). Validação no
+  data.grf WARP 04/12 (`G:\WarpTeste\data.grf`, 3.896.761.289 B):
+  **264.105 entradas** (= count verbatim do header; bate com o ~264 mil
+  do GRF Editor; tabela consumida byte a byte, resto zero; 264.075 zlib
+  + 30 stored, zero diretórios); `texture\유저인터페이스\item\` tem
+  **10.598 arquivos (10.597 bmps)** — o ~10.600 do bot; leituras com
+  magic certo (bmp→`BM`, spr→`SP`, act→`AC`); amostra 230/230 ok.
+  **Retratação completa das alegações antigas**: a árvore de ícones com
+  nome coreano bom existe e é saudável — Red Potion shipa tudo
+  (`item\빨간포션.bmp`, `collection\빨간포션.bmp`,
+  `아이템\빨간포션.spr/.act`; o resource name do client 2025 é coreano,
+  `red_potion` não existe no grf e está tudo bem), Jellopy idem
+  (`젤로피`). Os "28.981 corrompidos" do grf 04/12 e o "zero ícones com
+  nome bom" eram **fantasmas do fallback de snapshots** (que unia blobs
+  zlib de deltas velhos); no grf ANTIGO de 4,49 GB (pre-1.0.15) a árvore
+  corrompida era real, com prova de bytes crus. `c_mystical_wing` não
+  shipa sob nenhum nome no 04/12 (16 hits de "mystical", nenhum dele) —
+  base do Post B. `grf_catalog.py` ganhou fix pré-existente (extrair()
+  lia o `catalog.json` cru; agora usa `json_idx.carregar` no `.gz`);
+  `pega.py` validado; regressão no `official_decoded.grf` (0x200,
+  186.507 entradas, spr de 290.323 B com magic `SP`) ok. Textos finais
+  dos posts: [`posts-discord.md`](posts-discord.md).
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado.
   Fonte pequena também pendente (patch de fonte do WARP0716).
