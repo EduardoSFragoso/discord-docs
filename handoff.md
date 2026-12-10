@@ -170,41 +170,50 @@
   in-game — spr do nível da pasta da robe + act `elemetal_master_¿©`).
   Equips sem entrada no iteminfo mostram nome de outro item e **crasham
   ao equipar**.
-- **Como o client 2025 renderiza garment equipado (descoberta via
-  Procmon, contraintuitiva)**: NÃO usa o sistema de robe/view —
-  480252 (ClassNum 156 no iteminfo), 20619 (view 150, costume oficial do
-  Latam) e o próprio Hood/raguel 56 **não renderizam in-game**. O caminho
-  real é o de acessório: `sprite\¾Ç¼®\<identifiedResourceName>.spr` +
-  `.act` (loose-aware). Faltando arquivo → dialog `Spr:: Cannot Find
-  File` (caminho no dialog sai SEM a barra: `sprite¾Ç¼®\...`); faltando
-  **sprite de drop** (`sprite\¾ÆÀÌÅÛ\<res>.spr/.act`) ou ícone → o client
-  re-tenta a cada frame e o jogo **trava** (loop visto no Procmon).
-  Char-select continua usando robe por view (`char.robe` →
-  `spriterobename` → pasta `·Îºê`), por isso a asa aparece lá mesmo sem
-  o par `¾Ç¼®`. Tabelas `spriterobeid`/`spriterobename` do data.grf estão
-  íntegras (258 mapeado) — não é asset nem tabela faltando. Não é patch
-  WARP: nenhum patch de robe/QoL 2026 no manifest (checado no `.epi`).
-  View > 128 não é limite (oficial usa 258 e 302).
-- **Teste do observador (2026-12-09) fechou a questão**: com o par
-  `¾Ç¼®\c_demi_freyja_wing.*` removido, um **segundo client assistindo**
-  o primeiro equipar o 30000 **vê a asa renderizar in-world** (via robe
-  258, caminho `·Îºê` — o observador só recebe `LOOK_ROBE`, sem ID de
-  item). Ou seja: o desenho de robe in-world **funciona para outros
-  players**; o lookup `¾Ç¼®\<identifiedResourceName>` é específico do
-  **fluxo de self-equip** (client resolve o item equipado no iteminfo e
-  pede sprite de acessório — LGN Bot confirmou que o rAthena stock não
-  manda nada apontando pra `¾Ç¼®`: o canal de robe só carrega o View).
-  Consequência prática: garment precisa do par em `¾Ç¼®\` para **quem
-  equipa** (senão popup "Cannot Find File"), mas renderiza para os
-  demais via robe mesmo sem ele. Headgears oficiais moram em
-  `¾Ç¼®»ç¸®\³²|¿©\` com prefixo de gênero — forma de caminho diferente.
-- **Armadilha nova de mojibake**: a árvore de texturas do `data.grf` do
-  WarpGate tem uma cópia com nome corrompido (`¯ÀúÀÎÅÍÆäÀÌ½º\` na raiz,
-  byte inicial deslocado) — ícones/collections de vários itens oficiais
-  (20619, 480252...) são inalcançáveis no GRF; a pasta boa
-  (`data\texture\유저인터페이스\`) existe mas faltam os bmps novos. Solução:
-  extrair os bmps do `official_decoded.grf` e soltar em
-  `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½º\` (mojibake correto).
+- **Como o client 2025 renderiza garment equipado (fechado em 2026-12-09
+  com observador + Procmon)**: usa o **caminho de robe** (`·Îºê`) para
+  TODO MUNDO — observador e self-view — desde que a entrada do item no
+  iteminfo tenha o **ClassNum da robe**. O lookup
+  `sprite\¾Ç¼®\<identifiedResourceName>` é um **fallback pra item cujo
+  ClassNum não aponta pra robe** (nosso 30000 tinha `ClassNum = 0` na
+  `tbl_custom`; oficial 20578/Raguel tem 56 e nunca pede `¾Ç¼®`).
+  Correção aplicada: `ClassNum = 258` no `itemInfo_C.lua` → 30000
+  renderiza 100% via robe, popup sumiu, e o par `¾Ç¼®\c_demi_freyja_wing.*`
+  ficou obsoleto (removido; backup em `data\_teste_observador\`).
+  Evidência: equipar 20578 oficial = só ícone → drop → `·Îºê\wings_of_raguel\`,
+  zero `¾Ç¼®` no trace; 30000 com ClassNum 258 idem. LGN Bot confirmou
+  que o rAthena stock não manda nada apontando pra `¾Ç¼®` (canal de robe
+  só carrega o View). Headgears oficiais moram em `¾Ç¼®»ç¸®\³²|¿©\` com
+  prefixo de gênero — forma de caminho diferente.
+- **Ativos faltando = loop de popup, não retry silencioso**: faltando
+  ícone (`item\<res>.bmp`) ou drop (`¾ÆÀÌÅÛ\<res>.spr/.act`), o client
+  entra em **loop infinito de popup** `Spr:: Cannot Find File` (cada OK
+  gera outro; caminho no dialog sai SEM a barra) e o jogo fica inutilizável
+  até matar o processo — confirmado em gate 100% fresco com 480252
+  (trace3). Robe faltando no char-select dá o mesmo loop (char com robe
+  sem sprites no grf não loga). **Recuperação via DB** (char offline):
+  `UPDATE inventory SET equip = 0 WHERE nameid = X;` /
+  `DELETE FROM inventory WHERE nameid IN (...);` e **também**
+  `UPDATE `char` SET robe = 0 WHERE ...` (o look da robe fica salvo na
+  tabela `char` e o char-server reenvia no char-select mesmo sem item).
+- **Armadilha do mojibake no data.grf (atualizado 2026-12-09)**: o grf
+  shipa a árvore de texturas com nome corrompido (`¯ÀúÀÎÅÍÆäÀÌ½º\` na
+  raiz, primeiro byte descartado + `0x73` anexado; 28.981 entradas) —
+  ícones/collections inalcançáveis. **No grf atual do catálogo
+  (2026-12-04) a situação piorou**: não existe árvore com nome bom
+  (`texture\유저인터페이스\item\` = 0 arquivos no grf e nada no conteúdo
+  solto) e drops básicos (jellopy) também não estão alcançáveis —
+  conteúdo 04/12 reconhecidamente incompleto (Discord deles). Solução
+  dos ícones segue a mesma: extrair do `official_decoded.grf` e soltar
+  em `data\texture\À¯ÀúÀÎÅÍÆäÀÌ½ós\` (mojibake correto). **O launcher
+  só serve o grf 04/12** (download completo de 3,9 GB como
+  `data.grf.wgpart`) e **atualiza o `data.grf` in-place sozinho** (o
+  WarpGate foi atualizado dessa forma em 09/12 07:53); não há canal
+  estável — o "16/07/25" do catálogo é client + game content, o grf vem
+  sempre o mais novo. Gate fresco de teste: instalar, patchear
+  Recommended, e pausar o download do update se quiser congelar o grf
+  de instalação; `data.grf.wgpart` só vira GRF quando o download
+  completa (ledger de 58 segmentos).
 - **Operação do servidor**: MariaDB = serviço do Windows; rAthena sobe
   com `subir_servidor.bat` (3 janelas: login 6900, char 6121, map).
   **Nunca subir os servers de dentro da sessão do agente** — morrem
