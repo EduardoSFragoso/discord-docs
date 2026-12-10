@@ -398,11 +398,28 @@ depende de caminho fixo.
 
 ## Pendências / conhecidos (nada bloqueante)
 
-- **Comparar Hercules vs rAthena** (a pedido): clonar Hercules e comparar
-  paridade nos sistemas novos (Laphine upgrade/synthesis, item reform,
-  enchantgrade, itens Fides/Pontifex) e no client 2025/PACKETVER
-  20250716. Sem evidência pública de que Hercules venha mais completo;
-  o rAthena é a referência pra mecânicas recentes do kRO.
+- **Comparar Hercules vs rAthena** (a pedido): clonado em
+  `Documents\Projects\hercules` (shallow, snapshot atual) — falta fazer
+  a comparação de paridade nos sistemas novos (Laphine upgrade/synthesis,
+  item reform, enchantgrade, itens Fides/Pontifex) e no client
+  2025/PACKETVER 20250716. Sem evidência pública de que Hercules venha
+  mais completo; o rAthena é a referência pra mecânicas recentes do kRO.
+
+- **Pedras de enchant custom (laphine) pros grupos só-drop**: 8
+  consumíveis novos no rathena (`db/import/item_db.yml` +
+  `db/import/laphine_upgrade.yml`, IDs 31990-31997, commit local
+  4c7da3d — sem push, como o resto do rathena). Um por tabela de random
+  option que no stock só nasce no drop: Scarlet (Group_5, 13 armas),
+  Lava Leather (MAGMA3, 9 peças — inclui as 3 que já tinham
+  `Magma_Essence`), Sinister I-V (AS_WEAPON_1-5, por tipo de arma) e
+  Arma Antiga (AS_WEAPON_2: Bow of Storm, Contabass, Gigantic Bow,
+  Gymnastics Ribbon, Ukulele of Newoz, Floral Mic of Igu). Padrão
+  Pontifex: `Type: DelayConsume` + `Script: laphine_upgrade();`.
+  **db/import é gitignored upstream** — versionado aqui com `git add
+  -f`. Pendências: validar in-game (`@item 31990` etc.) e **entradas no
+  iteminfo.lub do client** (sem elas o item aparece sem nome/sprite
+  certo). Relatório completo dos 1.126 itens com random options:
+  `tools/data/grf_index/randopt_rathena.md` (gitignored).
 
 - 3 `.pal` do GRF 2020 não batem com o header de paleta assumido
   (falso negativo provável — não investigado).
