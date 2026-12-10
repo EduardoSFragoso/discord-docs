@@ -99,8 +99,13 @@
     vivo que bloqueia novas instâncias (finalizar no Gerenciador de
     Tarefas); clientes do Latam rodando seguram o limite de instâncias
     do GameGuard; ambos rodam elevados (por isso gravam em HKLM).
-  - Pendente do pacote do amigo: o zip tem o exe **anterior** a esse
-    patch — enviar o exe novo + o `.reg` (ou regerar o zip).
+  - Pacote do amigo (`WarpGate_cliente_teste.zip`, regenerado em
+    2026-12-10): exe com o patch de registro + itemInfo das pedras +
+    `criar_chave_gravity_test.reg` + `LEIA-ME.txt` com os 3 passos
+    (extrair, importar o `.reg`, primeiro login com ID vazio). As
+    cópias de conveniência na raiz do zip (`data/clientinfo.xml`,
+    `data/sclientinfo.xml`, `SystemEN/itemInfo_C.lua`) foram
+    preservadas/atualizadas — lembrar delas em futuras regenerações.
 
 ## Asa custom in-game (kRO 2022 + rAthena local) — baseline aprovado
 
