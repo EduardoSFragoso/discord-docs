@@ -261,8 +261,9 @@
   (evidência de item DB, não de conteúdo de arquivo). `grf_catalog.py` ganhou fix pré-existente (extrair()
   lia o `catalog.json` cru; agora usa `json_idx.carregar` no `.gz`);
   `pega.py` validado; regressão no `official_decoded.grf` (0x200,
-  186.507 entradas, spr de 290.323 B com magic `SP`) ok. Textos finais
-  dos posts: [`posts-discord.md`](posts-discord.md).
+  186.507 entradas, spr de 290.323 B com magic `SP`) ok. Posts A e B enviados ao #community-support em 2026-12-10; os textos
+  ficam no histórico do git (arquivo `posts-discord.md` removido após
+  a publicação).
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado.
   Fonte pequena também pendente (patch de fonte do WARP0716).
