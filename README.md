@@ -72,7 +72,7 @@ python tools/grf_pack.py saida.grf base.json override.json   # último = primár
 # acha o arquivo no catálogo, extrai do GRF certo da pasta (com fallback
 # entre GRFs e validação de magic) — sem precisar indexar nada de novo:
 python tools/pega.py data\sprite\몬스터\baphomet.spr
-python tools/pega.py <arquivo> [...] --pasta G:/Download --para tools/data/pega
+python tools/pega.py <arquivo> [...] --pasta <pasta-dos-grfs> --para tools/data/pega
 python tools/pega.py --listar data\texture\프론테라   # procura por prefixo
 ```
 
@@ -166,7 +166,7 @@ cabeça) e/ou teste in-game em server local.
 
 Setup em produção caseira: client local (Ragexe 2025-07-16
 patcheado com o perfil recomendado do WARP0716) contra rAthena local
-(PACKETVER 20250716). Abaixo, `<client>` = pasta do jogo (ex.: `G:\WarpGate`).
+(PACKETVER 20250716). Abaixo, `<client>` = pasta do jogo (ex.: `<client>`).
 
 ### Subir o servidor
 
