@@ -78,6 +78,16 @@ Quando o andamento depende de o usuário executar algo na máquina dele (instala
 ## Git e colaboração
 
 - Use Git para registrar o trabalho, inclusive em projetos individuais.
+- **Sem hardpaths nos commits.** Nada de caminhos absolutos específicos de
+  máquina (`C:\Users\<nome>\...`, unidades tipo `G:\...`, `/c/Users/...`) em
+  arquivos versionados. Use placeholders (`<usuario>`, `<pasta-dos-grfs>`,
+  `<client>`) ou caminhos relativos ao repo. Antes de commitar, varra o diff
+  por esses padrões.
+- **Nunca exponha dados sensíveis em commits**: senha, IP (público ou de rede
+  privada/túnel), token, chave, endereço de servidor — qualquer coisa que
+  identifique ou dê acesso à infraestrutura. Vale para conteúdo e para o
+  histórico: dado sensível commitado é dado vazado (rotacionar primeiro;
+  reescrever histórico depois, se for o caso).
 - Faça commits com mensagens objetivas que descrevam o propósito da mudança.
 - Use branches para isolar alterações quando o fluxo do projeto exigir.
 - Revise diferenças e resolva conflitos conscientemente antes de integrar mudanças.
