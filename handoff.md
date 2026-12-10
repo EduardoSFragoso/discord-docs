@@ -73,6 +73,34 @@
   480252). Entregáveis (gitignored, regeneráveis):
   `visuais_kRO_20261204.json`, `classnum_index_client2025.csv` (3.286
   ClassNums, UTF-8 BOM), `visuais_disponiveis_kRO_20261204.md`.
+- **Vazamento de estado login/slot entre o cliente de teste e o Latam:
+  resolvido e validado (2026-12-10).** Causa: os dois clientes usam as
+  mesmas chaves de registro — `HKLM\SOFTWARE\WOW6432Node\Gravity
+  Soft\Ragnarok` (valores `ID`, `CURSLOT`, `CHECKSAVE`, `PASSWORD`,
+  `PROVIDERNAME`, posições de UI) e `HKCU\Software\Gravity\RagnarokOnline\RagPath`.
+  Diagnóstico: traces de Procmon **executados pelo usuário** e parseados
+  offline com `pip install procmon-parser` (o agente NÃO executa o
+  Procmon — ver AGENTS.md). Paths de registro nos traces usam prefixo
+  `HKCU\`/`HKLM\`.
+  - Fix: hex-patch no exe patched (strings únicas no binário, mesmo
+    tamanho): `Software\Gravity Soft\Ragnarok` → `Software\Gravity
+    Test\Ragnarok` (30 B) e `Software\Gravity\RagnarokOnline` →
+    `Software\Gravity\Ragnarok-Teste` (31 B). Para reverter, basta
+    trocar de volta.
+  - **Pré-requisito**: a chave `HKLM\SOFTWARE\WOW6432Node\Gravity
+    Test\Ragnarok` precisa existir (vazia) antes do primeiro login —
+    importar [tools/criar_chave_gravity_test.reg](tools/criar_chave_gravity_test.reg).
+    Sem ela o cliente **não abre**: processo sobe (~130 MB) sem janela
+    e pendurado (no fluxo oficial quem cria a chave é o instalador).
+  - Validado: 1º login do teste veio com ID vazio e gravou só em
+    `Gravity Test`; o `Gravity Soft` manteve o ID do Latam intacto; o
+    Latam continua preenchendo o próprio ID.
+  - Armadilhas relacionadas: cliente pendurado sem janela deixa processo
+    vivo que bloqueia novas instâncias (finalizar no Gerenciador de
+    Tarefas); clientes do Latam rodando seguram o limite de instâncias
+    do GameGuard; ambos rodam elevados (por isso gravam em HKLM).
+  - Pendente do pacote do amigo: o zip tem o exe **anterior** a esse
+    patch — enviar o exe novo + o `.reg` (ou regerar o zip).
 
 ## Asa custom in-game (kRO 2022 + rAthena local) — baseline aprovado
 
@@ -255,7 +283,8 @@
   header 0x200 (rsu patcher), tipo 0 com compressed == real = arquivo
   stored, e flag 0x80 "protected" indexada mas não decifrada (read()
   levanta NotImplementedError; nomes são texto puro). Validação no
-  data.grf WARP 04/12 (`G:\WarpTeste\data.grf`, 3.896.761.289 B):
+  data.grf WARP 04/12 (pasta `WarpTeste` do drive de jogos,
+  3.896.761.289 B):
   **264.105 entradas** (= count verbatim do header; bate com o ~264 mil
   do GRF Editor; tabela consumida byte a byte, resto zero; 264.075 zlib
   + 30 stored, zero diretórios); `texture\유저인터페이스\item\` tem
@@ -309,7 +338,7 @@
   `conf/import/char_conf.txt` (`char_ip`), `conf/import/map_conf.txt`
   (`map_ip`) e `subnet_athena.conf` (rede 100.64.0.0/10) anunciam o IP
   do túnel; conexões internas seguem 127.0.0.1. `new_account: yes`
-  (conta `_M`/`_F`). Pacote pro amigo: `G:\WarpGate_cliente_teste.zip`
+  (conta `_M`/`_F`). Pacote pro amigo: `WarpGate_cliente_teste.zip`
   (4,06 GB — cópia integral da pasta WarpGate com
   `clientinfo/sclientinfo` → <IP-TAILSCALE>, display "Teste"; a pasta
   original não é tocada). Discord não aceita o tamanho — compartilhar
@@ -372,7 +401,7 @@
 | Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
 | Meme "garra" (Freyja) | `render_meme_garra.py` (usa a pasta `advs_tex` do Latam p/ piso) |
 | Jobs completos (referência) | `tools/render_all_jobs.py` (307/307 ok no último run) |
-| Inventário de visuais | `python tools/data/grf_index/_visuais_scan.py` (lê os 2 GRFs de G:\) e `python tools/data/grf_index/_classnum_csv.py` + `_visuais_md.py` para CSV/MD |
+| Inventário de visuais | `python tools/data/grf_index/_visuais_scan.py` (lê os 2 GRFs locais, caminhos passados na execução) e `python tools/data/grf_index/_classnum_csv.py` + `_visuais_md.py` para CSV/MD |
 
 Todos os geradores de meme leem sprites do **data.grf do Latam**
 ("Event Horizon" custom, 4.5 GB) — a constante no topo de cada gerador
@@ -416,9 +445,19 @@ depende de caminho fixo.
   Gymnastics Ribbon, Ukulele of Newoz, Floral Mic of Igu). Padrão
   Pontifex: `Type: DelayConsume` + `Script: laphine_upgrade();`.
   **db/import é gitignored upstream** — versionado aqui com `git add
-  -f`. Pendências: validar in-game (`@item 31990` etc.) e **entradas no
-  iteminfo.lub do client** (sem elas o item aparece sem nome/sprite
-  certo). Relatório completo dos 1.126 itens com random options:
+  -f`. Pendências: validar in-game (`@item 31990` etc.).
+- **iteminfo das pedras**: entradas adicionadas no
+  `SystemEN\itemInfo_C.lua` da pasta do cliente de teste (WarpGate;
+  `tbl_custom`, pipeline ROenglishRE já existente — o mesmo da Asa da
+  Demi Freyja). Nomes em ASCII, sprites **reaproveitados de itens
+  oficiais com asset completo no data.grf** (gemstone_red/blue/yl,
+  flame_stone_4th, earth_stone_4th, etel_stone, etel_violet/dark_red_jewel).
+  Backup pré-edição em `data\_backup_itemInfo_C.lua.antes_pedras`.
+  O `iteminfo.lub` compilado do GRF não precisa ser tocado (o
+  itemInfo_C faz merge por cima). Cuidado: no data.grf a pasta de
+  ícones fica gravada como `¯ÀúÀÎÅÍÆäÀÌ½º` (cp949), sem prefixo
+  `data\texture\` — filtrar por basename.
+  Relatório completo dos 1.126 itens com random options:
   `tools/data/grf_index/randopt_rathena.md` (gitignored).
 
 - 3 `.pal` do GRF 2020 não batem com o header de paleta assumido
