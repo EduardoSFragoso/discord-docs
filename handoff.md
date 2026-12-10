@@ -176,7 +176,10 @@
   iteminfo tenha o **ClassNum da robe**. O lookup
   `sprite\¾Ç¼®\<identifiedResourceName>` é um **fallback pra item cujo
   ClassNum não aponta pra robe** (nosso 30000 tinha `ClassNum = 0` na
-  `tbl_custom`; oficial 20578/Raguel tem 56 e nunca pede `¾Ç¼®`).
+  `tbl_custom`; oficial 20578/Raguel tem 56 e nunca pede `¾Ç¼®`). Esse fallback roda **só no self-view de quem equipa**; o
+  observador desenha via View N pelo caminho de robe mesmo com
+  ClassNum 0 — validado no teste do observador (checagem do
+  checklist do LGN Bot de 2026-12-10).
   Correção aplicada: `ClassNum = 258` no `itemInfo_C.lua` → 30000
   renderiza 100% via robe, popup sumiu, e o par `¾Ç¼®\c_demi_freyja_wing.*`
   ficou obsoleto (removido; backup em `data\_teste_observador\`).
@@ -270,7 +273,8 @@
   4. Render in-game: `sprite\¾Ç¼®\<res>.spr` (pode ser o spr de nível da
      pasta da robe) + `.act` soltos.
   5. Char-select (robe): pasta completa `sprite\·Îºê\<res>\` com
-     `<res>.spr` de nível de pasta + subpastas `¿©`/`³²`.
+     `<res>.spr` de nível de pasta (o in-game usa ele + act da subpasta —
+     validado também no client 2025) + subpastas `¿©`/`³²`.
   6. iteminfo: `SystemEN\itemInfo_C.lua` `tbl_custom[id]` (nome, res,
      `costume`). Restart do client pra reler.
   Tudo com nomes coreanos em mojibake. Id novo: conferir livre no
