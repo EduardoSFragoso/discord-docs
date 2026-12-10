@@ -176,10 +176,15 @@
   iteminfo tenha o **ClassNum da robe**. O lookup
   `sprite\¾Ç¼®\<identifiedResourceName>` é um **fallback pra item cujo
   ClassNum não aponta pra robe** (nosso 30000 tinha `ClassNum = 0` na
-  `tbl_custom`; oficial 20578/Raguel tem 56 e nunca pede `¾Ç¼®`). Esse fallback roda **só no self-view de quem equipa**; o
-  observador desenha via View N pelo caminho de robe mesmo com
-  ClassNum 0 — validado no teste do observador (checagem do
-  checklist do LGN Bot de 2026-12-10).
+  `tbl_custom`; oficial 20578/Raguel tem 56 e nunca pede `¾Ç¼®`). Esse fallback roda **só no self-view de quem equipa**. No observador
+  o **resultado** foi validado (com os arquivos de 악세 fora do
+  caminho, a asa renderizou pra ele — ele não usa o caminho de
+  acessório; protocolarmente o client dele só recebe LOOK_ROBE, sem
+  identifiedResourceName), mas os **pedidos exatos não foram
+  traçados** (sem Procmon no client do observador) — é inferência,
+  não observação. E vale só pra View **mapeado** na tabela de robes:
+  pra View sem entrada (150 do 480252, 156), ninguém tem de onde
+  desenhar — nem o observador.
   Correção aplicada: `ClassNum = 258` no `itemInfo_C.lua` → 30000
   renderiza 100% via robe, popup sumiu, e o par `¾Ç¼®\c_demi_freyja_wing.*`
   ficou obsoleto (removido; backup em `data\_teste_observador\`).
@@ -273,8 +278,14 @@
   4. Render in-game: `sprite\¾Ç¼®\<res>.spr` (pode ser o spr de nível da
      pasta da robe) + `.act` soltos.
   5. Char-select (robe): pasta completa `sprite\·Îºê\<res>\` com
-     `<res>.spr` de nível de pasta (o in-game usa ele + act da subpasta —
-     validado também no client 2025) + subpastas `¿©`/`³²`.
+     `<res>.spr` de nível de pasta (o 2025 pede exatamente esse par in-game
+     — observado nos traces do 30000 (trace2) e do 20578 via GRF
+     (trace1): `sprite\·Îºê\c_demi_freyja_wing\c_demi_freyja_wing.spr`
+     (nível de pasta) + `sprite\·Îºê\c_demi_freyja_wing\¿©\elemetal_master_riding_¿©.act` (subpasta de gênero);
+     a **obrigatoriedade** do spr de nível não foi testada — a pasta
+     oficial da 258 shipa com ele) + subpastas `¿©`/`³²`. Prova extra do char-select no 2025: o popup do gate fresco pedia
+     `sprite\·Îºê\c_demi_freyja_wing\¿©\elemetal_master_¿©.spr` (outro
+     arquivo, mesmo padrão de subpasta por gênero).
   6. iteminfo: `SystemEN\itemInfo_C.lua` `tbl_custom[id]` (nome, res,
      `costume`). Restart do client pra reler.
   Tudo com nomes coreanos em mojibake. Id novo: conferir livre no
