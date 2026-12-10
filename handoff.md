@@ -289,6 +289,9 @@
   186.507 entradas, spr de 290.323 B com magic `SP`) ok. Posts A e B enviados ao #community-support em 2026-12-10; os textos
   ficam no histórico do git (arquivo `posts-discord.md` removido após
   a publicação).
+- **GRF do Latam instalado** (formato "Event Horizon", com b64+CSV
+  próprio): só abre via GRF Editor — a extração foi feita em
+  `Downloads\sprite\` e **já foi apagada desta máquina**.
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
   possível suavização/bilinear do client novo; sem patch testado. O
   catálogo do WARP0716 não tem patch contra isso (os de "zoom" são só
