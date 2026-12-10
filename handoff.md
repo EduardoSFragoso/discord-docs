@@ -254,7 +254,11 @@
   zlib de deltas velhos); no grf ANTIGO de 4,49 GB (pre-1.0.15) a árvore
   corrompida era real, com prova de bytes crus. `c_mystical_wing` não
   shipa sob nenhum nome no 04/12 (16 hits de "mystical", nenhum dele) —
-  base do Post B. `grf_catalog.py` ganhou fix pré-existente (extrair()
+  base do Post B. O por quê foi fechado em 2026-12-10: o Divine-Pride
+  lista o 480252 em todos os servers regionais (bRO, dpRO, iRO, LATAM,
+  kROZ etc.) — menos no kRO — o item nunca entrou no item DB do kRO,
+  então o grf baseado em kRO nunca teve razão de ter os assets dele
+  (evidência de item DB, não de conteúdo de arquivo). `grf_catalog.py` ganhou fix pré-existente (extrair()
   lia o `catalog.json` cru; agora usa `json_idx.carregar` no `.gz`);
   `pega.py` validado; regressão no `official_decoded.grf` (0x200,
   186.507 entradas, spr de 290.323 B com magic `SP`) ok. Textos finais

@@ -19,7 +19,7 @@ So: an equipped garment renders via the robe path for everyone, self-view includ
 
 ## Post B  freeze por drop sprite não shipada (versão do usuário, revisada 2026-12-10)
 
-Stock reproduction of the 480252 freeze, on the current 2026-12-04 build (WARPGATE 1.0.15, content date under CLIENT: December 4, 2026; data.grf verified: yes, 2026-12-04 per WARPGATE's clientgrf manifest)
+Stock reproduction of the 480252 freeze, on the current 2026-12-04 build (WARPGATE 1.0.15, content date under CLIENT: December 4, 2026; data.grf verified: yes per WARPGATE's clientgrf manifest)
 
 Server: rAthena 1c33058 (2026-12-02), Renewal, no source changes other than PACKETVER 20250716 in src/custom/defines_pre.hpp
 
@@ -33,4 +33,4 @@ Steps, verified on a 100% fresh gate:
 * @item 480252 - the item lands in the inventory and the client logs a complaint in chat (Procmon: the icon request item\c_mystical_wing.bmp fails in both loose data\ and the GRF), but no popup yet.
 * Equip it from the inventory - the popup loop starts: "Spr:: Cannot Find File : sprite아이템\c_mystical_wing.spr" (path printed as shown, no separator), every OK click spawns another popup, and the game stays unusable until the process is killed. Procmon: the drop sprite/act requests repeat with every popup.
 
-Finding: nothing named c_mystical_wing ships in the 12/04 data.grf under any name (my 0x300 parser now lists 264,105 entries, matching GRF Editor). The texture tree itself is healthy - ordinary items ship and render icon, collection and drop sprite fine (Red Potion, Jellopy). So this is not broken textures: a stock client gets stuck in an endless "Spr:: Cannot Find File" popup loop when an item's drop sprite simply isn't shipped - stock rAthena hands out Costume Mystery Wing (480252, Costume_Garment, View 156, resource name C_Mystical_Wing) whose files don't exist in the shipped archive.
+Finding: nothing named c_mystical_wing ships in the 12/04 data.grf under any name (my 0x300 parser lists 264,105 entries, matching GRF Editor). The texture tree is healthy - ordinary items render icon, collection and drop sprite fine (Red Potion, Jellopy). Why it's missing: Divine-Pride lists 480252 for every regional server except kRO, so its assets never existed in the kRO-based archive - stock rAthena includes the item anyway (Costume_Garment, View 156, C_Mystical_Wing). A stock client gets stuck in an endless "Spr:: Cannot Find File" popup loop when an item's drop sprite simply isn't shipped.
