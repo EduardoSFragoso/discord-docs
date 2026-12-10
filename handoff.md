@@ -56,6 +56,23 @@
   sobrevivência dos GRFs originais (os arquivos em si foram apagados do
   disco e vivem em nuvem pessoal). Payload re-extratável com
   `seek(srcpos+0x2E) → saligned → zlib`.
+- **Inventário de visuais do grf kRO (2026-12-04) + teste in-game:
+  fechado.** Cruza o iteminfo do client 2025 (2.944 headgears + 342
+  robes) com assets reais nos dois GRFs (`_visuais_scan.py` em
+  `tools/data/grf_index/`). Números: robes 215 no kRO / 102 só no
+  official_decoded / 25 em nenhum; headgears 1.031 no kRO (todos
+  ClassNum < 2000 — zero `C_*` moderno shipa no kRO; 953 clássicos
+  aposentados) / 418 só no complemento / 1.495 em nenhum; 4 com sprite
+  de um gênero só (420, 1237, 1317, 1470). Casar pastas de robe
+  **ignorando case** (198 só batem em minúsculas). In-game validado com
+  3 cobaias do kRO, todos renderizaram sem popup: `@item 19578`
+  (C_Goggle, ClassNum 1 → `악세사리\남\남_고글`), `@item 20765`
+  (C_Archangel_Wing, View 1 → `로브\천사날개\`), `@item 20525`
+  (C_Bloody_Wing, View 33 → `로브\c_bloody_wing\`). Visuais só no
+  official_decoded seguem o esquema do complemento já validado (caso
+  480252). Entregáveis (gitignored, regeneráveis):
+  `visuais_kRO_20261204.json`, `classnum_index_client2025.csv` (3.286
+  ClassNums, UTF-8 BOM), `visuais_disponiveis_kRO_20261204.md`.
 
 ## Asa custom in-game (kRO 2022 + rAthena local) — baseline aprovado
 
@@ -273,8 +290,45 @@
   ficam no histórico do git (arquivo `posts-discord.md` removido após
   a publicação).
 - **Pendência do client 2025**: distorção no zoom (afeta NPCs também) —
-  possível suavização/bilinear do client novo; sem patch testado.
-  Fonte pequena também pendente (patch de fonte do WARP0716).
+  possível suavização/bilinear do client novo; sem patch testado. O
+  catálogo do WARP0716 não tem patch contra isso (os de "zoom" são só
+  alcance de câmera). **Fonte: RESOLVIDA** — receita final validada
+  in-game: WARP0716, exe de entrada = o original do gate
+  (`2025-07-16_Ragexe_175220998_clientinfo.exe`, 16 MB, não o
+  `_patched`), Recommended **+ FONT CUSTOMIZATION → Font Height
+  [Offset] +3 + Customize Font name = Tahoma**. Iteração: +2 melhorou,
+  +3 bem melhor; trocar a face pra Tahoma resolveu a legibilidade sobre
+  backgrounds (fonte de sistema rasteriza nítido; glifo faltante cai em
+  fallback do Windows). Os três patches de altura são mutuamente
+  exclusivos; o de nome é combinável. Nome e offset são knobs
+  independentes — dá pra ajustar um sem o outro.
+- **Test server aberto por túnel (Tailscale)**: IP fixo <IP-TAILSCALE>;
+  `conf/import/char_conf.txt` (`char_ip`), `conf/import/map_conf.txt`
+  (`map_ip`) e `subnet_athena.conf` (rede 100.64.0.0/10) anunciam o IP
+  do túnel; conexões internas seguem 127.0.0.1. `new_account: yes`
+  (conta `_M`/`_F`). Pacote pro amigo: `G:\WarpGate_cliente_teste.zip`
+  (4,06 GB — cópia integral da pasta WarpGate com
+  `clientinfo/sclientinfo` → <IP-TAILSCALE>, display "Teste"; a pasta
+  original não é tocada). Discord não aceita o tamanho — compartilhar
+  por nuvem.
+- **Todos os atcommands pro grupo 0 (Player)**: lista **explícita de
+  313 comandos** gerada do fonte (`_grupos_allcmds.py` no
+  `tools/data/grf_index/`) — validado in-game. Armadilhas: (a) o parser
+  do groups.yml **não aceita `all: true`** (pc_groups.cpp exige comando
+  existente); (b) `Inherit: Admin` cria ciclo
+  Player→Admin→Support→Super Player→Player — não derruba o server (o
+  loader só reclama), mas evite; (c) extrair a tabela **inteira**
+  (`AtCommandInfo atcommand_base[] = {`), não a partir de um comando
+  qualquer — `mapmove`/`jobchange` vêm antes de `item` no array.
+- **Laphine/reform do Fides: tudo já vem no rAthena stock.** Os
+  consumíveis `Pontifex_Courage/Wisdom/Tenacity/Belief` (100650–100653,
+  `item_db_usable.yml`, DelayConsume + `laphine_upgrade()`) têm entradas
+  em `laphine_upgrade.yml` com `RandomOptionGroup: PONTIFEX_*` e alvos
+  `Adulter_F_*`; grupos em `item_randomopt_group.yml`. Fluxo in-game:
+  equipar a arma Fides → usar o Pontifex → UI oficial aplica opções
+  random. Validado in-game (Adulter_F_T_Sword + Pontifex_Wisdom gerou
+  MATK+4%, MATK vs Medium +3%). Antes eu achei que não existia: grep
+  por "fides" não casa com "Pontifex".
 - **Diagnóstico**: Procmon gravando `.pml` + [`tools/pml_filtra.py`](tools/pml_filtra.py)
   (precisa `pip install procmon-parser`; `log.date()` é método). Os
   one-shots da sessão viraram tools: `pml_filtra.py` (traces) e
@@ -315,6 +369,7 @@
 | Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
 | Meme "garra" (Freyja) | `render_meme_garra.py` (usa a pasta `advs_tex` do Latam p/ piso) |
 | Jobs completos (referência) | `tools/render_all_jobs.py` (307/307 ok no último run) |
+| Inventário de visuais | `python tools/data/grf_index/_visuais_scan.py` (lê os 2 GRFs de G:\) e `python tools/data/grf_index/_classnum_csv.py` + `_visuais_md.py` para CSV/MD |
 
 Todos os geradores de meme leem sprites do **data.grf do Latam**
 ("Event Horizon" custom, 4.5 GB) — a constante no topo de cada gerador
@@ -339,6 +394,12 @@ depende de caminho fixo.
   desfaz. Legenda de pastas: [HANGUL_LEGENDA.md](HANGUL_LEGENDA.md).
 
 ## Pendências / conhecidos (nada bloqueante)
+
+- **Comparar Hercules vs rAthena** (a pedido): clonar Hercules e comparar
+  paridade nos sistemas novos (Laphine upgrade/synthesis, item reform,
+  enchantgrade, itens Fides/Pontifex) e no client 2025/PACKETVER
+  20250716. Sem evidência pública de que Hercules venha mais completo;
+  o rAthena é a referência pra mecânicas recentes do kRO.
 
 - 3 `.pal` do GRF 2020 não batem com o header de paleta assumido
   (falso negativo provável — não investigado).
