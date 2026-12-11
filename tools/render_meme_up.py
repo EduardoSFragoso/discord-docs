@@ -2,7 +2,7 @@
 """Re-gera o meme 'voce esta atrapalhando meu up' com sprites do GRF do jogo.
 
 Fontes:
-  - G:/Ragnarok/data.grf via indice tools/data/grf_index/game.json
+  - <caminhoabs> via indice tools/data/grf_index/game.json
     (High Priest 하이프리_남 + cabeca/paletas, Baphomet, piso 프론테라/pron-flo-f.bmp)
   - fallback: frames do Baphomet em tools/data/parts_baph2/ e piso procedural
 
@@ -305,7 +305,7 @@ def compose(body, head, baph, hp_dir=0, baph_dir=2, out=OUT):
     scene.alpha_composite(bimg, (bx, by))
 
     # --- legenda
-    font = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 30)
+    font = ImageFont.truetype("<caminhoabs>", 30)
     d = ImageDraw.Draw(scene)
     tw = d.textlength(CAPTION, font=font)
     tx, ty = (W - tw) / 2, H - 46

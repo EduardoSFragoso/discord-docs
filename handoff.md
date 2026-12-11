@@ -289,7 +289,7 @@
   stored, e flag 0x80 "protected" indexada mas não decifrada (read()
   levanta NotImplementedError; nomes são texto puro). Validação no
   data.grf WARP 04/12 (pasta `WarpTeste` do drive de jogos,
-  3.896.761.289 B):
+  <ip> B):
   **264.105 entradas** (= count verbatim do header; bate com o ~264 mil
   do GRF Editor; tabela consumida byte a byte, resto zero; 264.075 zlib
   + 30 stored, zero diretórios); `texture\유저인터페이스\item\` tem
@@ -341,8 +341,8 @@
   independentes — dá pra ajustar um sem o outro.
 - **Test server aberto por túnel (Tailscale)**: IP fixo <IP-TAILSCALE>;
   `conf/import/char_conf.txt` (`char_ip`), `conf/import/map_conf.txt`
-  (`map_ip`) e `subnet_athena.conf` (rede 100.64.0.0/10) anunciam o IP
-  do túnel; conexões internas seguem 127.0.0.1. `new_account: yes`
+  (`map_ip`) e `subnet_athena.conf` (rede <ip>/10) anunciam o IP
+  do túnel; conexões internas seguem <ip>. `new_account: yes`
   (conta `_M`/`_F`). Pacote pro amigo: `WarpGate_cliente_teste.zip`
   (4,06 GB — cópia integral da pasta WarpGate com
   `clientinfo/sclientinfo` → <IP-TAILSCALE>, display "Teste"; a pasta
@@ -432,12 +432,15 @@ depende de caminho fixo.
 
 ## Pendências / conhecidos (nada bloqueante)
 
-- **Comparar Hercules vs rAthena** (a pedido): clonado em
-  `Documents\Projects\hercules` (shallow, snapshot atual) — falta fazer
-  a comparação de paridade nos sistemas novos (Laphine upgrade/synthesis,
-  item reform, enchantgrade, itens Fides/Pontifex) e no client
-  2025/PACKETVER 20250716. Sem evidência pública de que Hercules venha
-  mais completo; o rAthena é a referência pra mecânicas recentes do kRO.
+- **Comparar Hercules vs rAthena: FEITO (2026-12-10)** — relatório em
+  [tools/hercules-vs-rathena.md](tools/hercules-vs-rathena.md). Clone
+  completo de Hercules em `<pasta-de-projetos>/hercules`
+  (v2026.10+3, 22.021 commits). Veredito: rAthena é a base certa — as
+  três dependências do projeto (client 2025-07-16, pedras de laphine,
+  random options kRO 2018+) **só existem nele**; Hercules para em
+  packets de 2022, não tem laphine nem random options (só o sistema
+  antigo de item options), e fica em paridade apenas em Item Reform e
+  Enchant Grade.
 
 - **Pedras de enchant custom (laphine) pros grupos só-drop**: 8
   consumíveis novos no rathena (`db/import/item_db.yml` +

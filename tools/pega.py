@@ -7,7 +7,7 @@ arquivo corrompido), extrai e valida o magic. Nomes cp949 funcionam.
 
 Uso (do root do repo):
   python tools/pega.py data\\sprite\\몬스터\\baphomet.spr
-  python tools/pega.py <arquivo> [...] --pasta G:/Download --para tools/data/pega
+  python tools/pega.py <arquivo> [...] --pasta <caminhoabs> --para tools/data/pega
   python tools/pega.py --listar data\\texture\\프론테라
 """
 import os

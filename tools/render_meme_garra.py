@@ -4,7 +4,7 @@ cercada pelos corpos mortos de 9 jogadores (2 Cardeais, 1 Executor,
 1 Elementalista, 1 Inquisidor, 1 Hiper-Aprendiz, 1 Magus e 2 Mestres
 Celestiais).
 
-Sprites: G:/Ragnarok/data.grf (indice em tools/data/grf_index/game.json).
+Sprites: <caminhoabs> (indice em tools/data/grf_index/game.json).
 Mapeamento de classes bRO -> sprite kRO deste GRF:
   Cardeal         -> cardinal
   Executor        -> shadow_cross
@@ -151,7 +151,7 @@ def main():
         scene.alpha_composite(cell, (px - cell.width // 2, py - cell.height // 2))
 
     # ---- legenda
-    font = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 34)
+    font = ImageFont.truetype("<caminhoabs>", 34)
     d = ImageDraw.Draw(scene)
     tw = d.textlength(CAPTION, font=font)
     d.text(((W - tw) / 2, H - 56), CAPTION, font=font, fill=(255, 255, 255, 255),
