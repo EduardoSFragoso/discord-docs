@@ -703,6 +703,37 @@ categorias) — preferível a esconder orbe válido. Qualidade conferida
 em simulação Lua (lupa, lub real + iteminfo real): grupo 200 slot 3:
 464 → 183 no Status, com STR/CRT/ATK coerentes.
 
+Filtros de CLASSE (2026-12-14, linhas 7-16): além das 6 categorias,
+10 linhas de classe selecionáveis por pseudo-orbe. 7 Espadachim
+(Armor_Stone_1/1000434); 8 Mercador (Armor_Stone_2/35); 9 Gatuno
+(Armor_Stone_3/36); 10 Arqueiro (Armor_Stone_4/37); 11 Mago
+(Acc_Stone_1/38); 12 Clerigo/Monge (Acc_Stone_2/39); 13 Taekwon/Solar
+(Acc_Stone_3/40); 14 Ninja/Kagerou (Acc_Stone_4/41); 15 Pistoleiro
+(Weapon_Stone_2/31); 16 Invocador (Weapon_Stone_3/32).
+- Mapa orbe→linhas `EnchantOrbClasses` (674 orbes) gerado OFFLINE
+  (script no scratchpad da sessão `gera_orb_classes.py`; saída
+  `%TEMP%\orb_classes.json`): skillinfolist.lub do client (SKID→nome
+  legível, 1744 skills) + `db/re/skill_tree.yml` do rathena (skill→job
+  via `Name:` e `Inherit:`; linha do job por regex, `Baby_` strip e
+  variante de montaria `*2` strip) casados por FRONTEIRA DE PALAVRA
+  contra nome+descrição do iteminfo. Cobertura parcial ACEITA: ~1100
+  orbes sem classe ficam de fora dos filtros de classe (stat/race
+  genéricos — correto; ou desc coreana/vazia — Wolf Orbs não têm desc
+  no itemInfo traduzido nem no iteminfo.lub compilado disponível).
+  `Professor` (Sage trans) é a linha Mago.
+- `EnchantFilterMatch`: filtro ≥ 7 → só orbe presente em
+  `EnchantOrbClasses` com a linha (orbe sem classe = escondido).
+  `LoadAllData` constrói variantes para filtro 1..16; `clif.cpp`
+  `enchantwindow_filter_orb` decodifica os 10 ids novos (commit
+  rathena `2072cb7`); `itemInfo_C.lua` ganhou 10 entradas
+  "FILTRO: <Linha>" em `tbl_override` (backup `.bak_pre_classes` nos
+  dois arquivos).
+- Validação (lupa, lub real + iteminfo real): 0 MessageBox;
+  CheckFile/LoadAllData OK; 172 grupos; 23 grupos × 16 variantes
+  pré-construídas; grupo 200 slot 3: sem filtro 464 reais + 16
+  pseudo; variante 7000200 (Espadachim) 37 orbes sem violação;
+  11000200 (Mago) 26 orbes incluindo Glacier_F_Orb_98.
+
 Arquivos client (fora de repo; restart do client obrigatório):
 - `<pasta-do-client>\data\luafiles514\lua files\Enchant\EnchantList_f.lub` —
   decode + `EnchantFilterWords`/`HasWord`/`Match` + pseudo-orbes +
