@@ -634,8 +634,12 @@ enchant via `LoadFailed`):
 - Client: blocos `Table[200]`/`Table[201]` no fim do `EnchantList.lub`;
   backup `EnchantList.lub.bak_pre_todos` na mesma pasta.
 - NPC `teste_pedras_visuais.txt`: case 7 aceita Id até 201; case 8
-  (rathena `cf5e037`) é o **navegador de famílias** — 138 grupos do yml em
-  menu paginado (20/página), cada um abre a UI oficial do grupo (só os
-  orbes da família, custo original, alvos filtrados pelo inventário).
-  Grupos 200/201 acessíveis pelo case 7. Restart do client só quando o lub
-  mudar; mudança de NPC/yml basta reload do map-server.
+  (rathena `fb0c0c0`) é o **navegador por tipo de item** — nível 1 = 88
+  famílias (prefixo comum dos alvos, ex.: Gray_W) paginadas, nível 2 = os
+  grupos da família com seus alvos, cada um abre a UI oficial (só os orbes
+  daquele grupo, custo original, alvos filtrados pelo inventário). Grupos
+  com pools de orbes diferentes NÃO são fundidos (ex.: Gray_W armadura/
+  manteau/botas têm orbes distintos no kRO — fundir misturaria as opções,
+  e a lista de orbes da janela é por grupo, não por item). Grupos 200/201
+  acessíveis pelo case 7. Restart do client só quando o lub mudar; mudança
+  de NPC/yml basta reload do map-server.
