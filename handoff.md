@@ -402,6 +402,7 @@
 | Entregável | Como |
 |---|---|
 | Emoticons GIF | `python tools/emotes_gift.py` (precisa `tools/data/emotes/emotion.spr/.act`; Pillow+numpy) |
+| Itens completos id+nome (db+client) | `python tools/data/grf_index/_itens_completos.py` (PyYAML; lê o item_db do rAthena + `ids_itens_client2025.json.gz` + nomes pt-BR do `<caminhoabs>` do bRO 2022 (cp1252); gera só o `itens_completos_id_nome.csv` com colunas id, nome, nome_pt, origem, tipo, local, slots, aegisname) |
 | Meme "up" (qualquer variante) | `python tools/render_meme_up_universal.py --head N --hair C --floor v1\|prtmaze\|glast\|<bmp> --out x.png` |
 | Memes aprovados (v1/v2) | `render_meme_up.py`, `render_meme_up_v2.py`, `render_meme_up_prtmaze.py`, `render_meme_up_glast.py` |
 | Meme "garra" (Freyja) | `render_meme_garra.py` (usa a pasta `advs_tex` do Latam p/ piso) |
@@ -510,3 +511,97 @@ depende de caminho fixo.
   (prova visual do fix de âncoras) e as pastas de dados (`jobs/`,
   `dead/`, `parts*`, `salvage/`, `meme_src/`, `grf_index/`, `emotes/`,
   `ko_event/`).
+
+## Fonte do client 2025 / langtype 12 (encerrado parcialmente, 2026-12-13)
+
+> Estado final aceito pelo usuário: langtype **12** no
+> `<pasta-do-client>\data\clientinfo.xml` + pasta
+> `data\luafiles514\lua files\service_brazil\` (`ExternalSettings_br.lub`
+> e `ExternalSettings_br_sak.lub`, cópias renomeadas de service_korea).
+> Resultado: login OK, acentos in-game OK (NPC "Visual Stones" correto).
+> Resíduos cosméticos aceitos: fonte do combobox "Select Service"
+> levemente estranha e HUD com "Base Lv." sobre a barra de exp e números
+> de HP/SP/AP estourando as barras.
+
+- **RE do exe (achados):** tabela langtype→fonte em .data @`0xdd5ed0`
+  (stride 4, ≥24 entradas; strings em .rdata @`0xbd460c`, stride 8).
+  Langtype 12 (brazil) usa **굴림/Gulim** (@`0xfd5e48`), 18 (france) e 1
+  (america) usam Arial, 5/11/17/23 Tahoma. Array de charsets logo após
+  (@`0xdd5f30`).
+- **Tentado sem efeito (patch de fonte do langtype 12 → Arial em
+  `0xdd5f00`, revertido para Gulim):** HUD continua igual. Backups do exe
+  em `<pasta-do-client>\`: `.antes_gulim` e `.antes_fontlang12`.
+- **Tentado sem efeito:** override de DPI alto (Compatibilidade →
+  Aplicativo) — HUD igual. Se um dia voltar à carga: hipóteses restantes
+  são NEMO/WARP (diffs de fonte; `https://gitlab.com/4144/Nemo`,
+  `https://github.com/Neo-Mind/WARP`) ou os `.eot` kRO via GDI+ (strings
+  `t2embed`/`TTLoadEmbeddedFont` @`0xc4c758`/`0xc4c77c` no exe).
+- Tópico rathena 117647 ("Fixing Small Font...") bloqueia acesso
+  automatizado; FAQ do ROTPDocs só diz "mude o langtype".
+- **Pendência:** regenerar o `WarpGate_cliente_teste.zip` do amigo com o
+  estado atual (clientinfo langtype 12 + service_brazil; lembrar das
+  cópias de conveniência na raiz do zip — ver seção acima).
+
+## EULA da intro (RE do exe — PAUSADO, 2026-12-13)
+
+Objetivo: abrir o client direto no login, sem o clique no "agree" da EULA.
+**Estado atual do exe (`<pasta-do-client>\2025-07-16_Ragexe_175220998_clientinfo_patched.exe`,
+md5 `dbb122e53c81ac865fafd0fefafad5e8`): comportamento 100% oficial — EULA
+aparece e o clique no agree funciona normal.** Backup limpo pré-EULA:
+`.bak_preEULA` (md5 `38b1063e5591c7f1c47324bb555fc1e3`). Notas completas no
+scratchpad da sessão (`eula-progress.md`).
+
+### Arquitetura mapeada (VA; .text file = VA − 0x400C00)
+- Update da intro `0xd27560`: a cada frame zera buffer de eventos `0x15e8198`
+  (64KB); **sem tecla pressionada** (`0xc14720`) envia `SendMsg(1,0,0,0,0)` ao
+  objeto `0x121333c` **todo frame** (é o que mantém a EULA); se
+  `[0x159c030]==1` consome evento (`0xc14780(buf,4,1)`), zera a flag e sai;
+  senão `0xc147d0` drena a fila de eventos para o buffer e o loop grande
+  processa (dispatch por `word [0x15e819a]`, jump table `0xd29168`, 0..4).
+- Handler 1 (`0xd24382`, msg 1): cria a janela EULA (`0xa39340` estilo 0x10,
+  0x190x0x12c centralizada), botões disagree `0xc9` e agree `0xda`
+  (`dialog->vtbl+0x94(0,0x55,id,"btn_agree"/"btn_disagree",0,0)` — retorno em
+  eax **não é** o botão, crashou), loader `0xa71420` + settext (cmd 0x1a, id
+  `0x35` se `[0x159b810]==6`, senão `0x3a`), ctrl `0x2722`/0x50; termina em
+  `jmp 0xd26781` @VA `0xd2449A` (5 bytes redirecionáveis). No fim do handler 1,
+  `edi` = objeto da janela EULA.
+- Handler 22 (`0xd26732`, msg 22; 79 bytes até `0xd26780`): sintetiza tecla
+  `0x841` = struct `{word 0x841, byte [0x15f8262], byte vetor[edi+0x6f68][0]}`
+  → `0xc14d60`(mgr)→esi, `0xc14d60`, `push 0x841`, `0xc14460`(keymap→type),
+  `lea ecx,[ebp-0x6d0]`, push, push, `0xc14920`(post). `0xc14920` XORa a word
+  com random (salvo em `[0x1602344]`). **Sem licence.txt no disco**, o texto
+  EULA é o fallback `"No EULA text file. (licence.txt)"`.
+- Clique real no agree (callback `0x8c7638`, ebx=botão): debounce
+  (`[0x15ff834]`/timeGetTime/0x12c) → `SendMsg(0x16,[ebx+0xcc],0xda,0,0)` no
+  `[0x121333c]` → `button->vtbl+0x94(0,0x20,0,0,0,0)` → `[ebx+0xd4]=1`.
+- Handler 5 (msg 5) = **conectar**: `[0x159c030]=1`, posta tecla **0x65** com
+  struct grande (dados de login de `0x15fb9a4/244/248/23c`) e cria a janela de
+  login (resource 0x7a). Por isso remap[1]=5 deu "Failed to Connect".
+- Epílogo comum dos handlers = `0xd26781` (faz `pop ecx/edi/esi` do esp EXATO
+  do prólogo e `mov esp,ebx` — **nunca clobber ebx nem mexer no esp** dentro
+  dos handlers; os dois crashes que tivemos foram por isso).
+
+### O que foi tentado e falhou
+1. Matar o remetente da msg 1 (`0xd275c4` `75 15`→`EB 15`): EULA some, tela
+   parada (a EULA reaparece por outro caminho — a msg 1 chega todo frame).
+2. `remap[1]`=default/5: tela parada / Failed to Connect.
+3. `remap[1]`=22 (pular o handler 1): crash — o vetor `[edi+0x6f68]` fica
+   nulo (só é preenchido com o handler 1 rodando).
+4. Post sintetizado do evento 0x841 (one-shot, guard em `[0x15ff834]`), com
+   handler 1 intacto e b2 ∈ {0, 'N'}: **EULA aparece e fica parada** — o
+   evento de tecla sozinho NÃO avança.
+5. Comando do botão (`vtbl+0x94(0,0x20,...)` + `[ebx+0xd4]=1`) num objeto
+   capturado do retorno da criação: **crash** — log mostrou falha em
+   `0xd26b7b` (`movups [esi+0x6efc]`, esi=0) numa **thread de startup**
+   (`0xdbd288→0xdb9f0e→0xa756e0`, init da janela login `0x1213338`), i.e. o
+   objeto capturado não era o botão e/ou o comando bagunçou estado
+   compartilhado com essa thread.
+
+### Próximos passos (quando retomar)
+- Descobrir como a FSM da intro processa a tecla 0x841 (loop grande pós
+  `0xd2765a`) e o que mais o clique real faz — replicar com o **ponteiro real
+  do botão** (achar onde o framework guarda os controles da janela 0x55).
+- Alternativa mais simples a avaliar: forçar o estado da intro (`[edi+0xc]` /
+  word `0x15e819a`) direto para o "login screen".
+- Globals livres achados: `[0x15ff83c]` (zero refs no .text). `[0x15ff838]`
+  TEM refs — não usar. Não há caves 0xCC ≥64B no .text.
