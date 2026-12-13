@@ -645,40 +645,74 @@ enchant via `LoadFailed`):
   não por item). Grupos 200/201 acessíveis pelo case 7. Restart do client
   só quando o lub mudar; mudança de NPC/yml basta reload do map-server.
 
-### Filtro de orbes DENTRO da janela oficial (2026-12-13, RE concluída)
+### Filtro de orbes DENTRO da janela oficial (2026-12-13, pseudo-orbes)
 
-Problema: grupos grandes (200/201, ou o 25 de armor) mostram ~50 orbes
-por slot na janela oficial, sem filtro. Solução sem patchear o exe:
-`EnchantList_f.lub` é texto e a ponte Lua→nativo chama
-`GetEnchantInfo(in_EnchantNum)` para montar a lista — o índice que vem
-do servidor via `item_enchant()` passa por essa função.
+Problema: grupos grandes (200/201) mostram 464+ orbes por slot na janela
+oficial, sem filtro. A janela é nativa (controle de filtro exigiria DLL
++ hook de UI DirectX — descartado). O exe NUNCA chama `GetEnchantInfo`:
+quem popula tudo é `LoadAllData` (Lua→Lua), UMA vez no load do client;
+a janela só lê o modelo pré-construído por índice. Fato mapeado por RE
+(0x6527a0-0x652a00: o exe registra os `C_*` no Lua, carrega
+EnchantList_f.lub + EnchantList.lub e chama `CheckFile`/`LoadAllData`;
+`GetEnchantInfo` não existe como string no exe).
 
-Mecanismo (índice encodado): `indice = filtro*1000000 + grupo`
-(filtro 0 = sem filtro). Fluxo:
-- NPC chama `item_enchant(filtro*1000000 + grupo)` → packet ZC_UI_OPEN_V3
-  com o valor codificado.
-- `script.cpp` `buildin_item_enchant` (rathena `8273d4c`): valida
-  `exists(indice % 1000000)` e manda o valor codificado intacto.
-- Client: `GetEnchantInfo` decodifica (`realNum = num % 1000000`), busca
-  `Table[realNum]` e, no loop de `PerfectECTbl`, só registra orbe cujo
-  nome casar com o padrão do filtro (`EnchantFilterMatch`, match
-  case-insensitive em `string.lower`). A lista aleatória
-  (EnchantRateTbl) fica SEM filtrar de propósito.
-- Server de volta: client ecoa o valor codificado no CZ_REQUEST_*;
-  comparação `sd->state.item_enchant_index != p->enchant_group` continua
-  intacta (ambos codificados); os 4 handlers do `clif.cpp` (general,
-  perfect, upgrade, reset) fazem `find(p->enchant_group % 1000000)`.
+Mecanismo (índice encodado + pseudo-orbes):
+- `indice = filtro*1000000 + grupo` (filtro 0 = sem filtro).
+- Client, no load: `LoadAllData` chama `GetEnchantInfo(grupo)` e, para
+  grupos com ≥ 12 orbes num slot, também as 6 variantes
+  `filtro*1000000+grupo` → modelos pré-construídos (29 grupos, 174
+  variantes — barato).
+- `GetEnchantInfo(filtro==0)` adiciona 6 pseudo-orbes no TOPO da lista
+  de perfeitos; nas variantes (filtro>0), 1 pseudo-orbe "TODOS".
+- Pseudo-orbes = itens-âncora REAIS fora de qualquer pool:
+  Weapon_Ore_1..4 (1000419-22), Acc_Ore_1/2 (1000426/27),
+  Weapon_Stone_1 (1000430). Renomeados para "FILTRO: ..." via
+  `tbl_override` em `<pasta-do-client>\SystemEN\itemInfo_C.lua` (o merge do
+  rotp_f com state=true sobrescreve; `tbl_custom` NÃO sobrescreve).
+  Resolução AegisName→id vem do `ItemDB_To_ItemID` do
+  `itemdbnametbl.lub` (GRF; 5573 pares extraídos — só itens novos;
+  clássicos tipo Jellopy NÃO estão lá).
+- Usuário seleciona o pseudo-orbe → confirmar (custo 0) → client manda
+  CZ_REQUEST_PERFECT_ENCHANT com p->ITID = id-âncora → `clif.cpp`
+  `enchantwindow_filter_orb` intercepta e reabre com
+  `clif_enchantwindow_open(sd, filtro*1000000 + grupo)`. Janela reabre
+  já filtrada, sem NPC no meio.
+- Server: `script.cpp` valida `exists(indice % 1000000)` e ecoa o valor
+  codificado; os 4 handlers (general/perfect/upgrade/reset) fazem
+  `find(p->enchant_group % 1000000)`; comparação
+  `sd->state.item_enchant_index != p->enchant_group` intacta (ambos
+  codificados). rathena commits `8273d4c` + `7f92286`.
 
-Categorias (Lua `EnchantFilterPattern` + submenu do case 8):
-1 Status (str|agi|vit|int|dex|luk); 2 Ataque (atk|matk|critical|hit|
-force|perfect); 3 Defesa (def|mdef|mres|res|reflect); 4 Cast/Delay
-(cast|delay|fixed); 5 HP/SP (hp|sp|heal|recover|drain); 6
-Size/Race/Element (size|race|element|ghost|boss).
+Filtro (Lua): casamento por PALAVRA-CHAVE com fronteira de palavra
+(`EnchantFilterHasWord`, `string.find` plain + checagem de letra antes/
+depois — `string.find` com "str|agi|..." NÃO é alternation em Lua!) —
+contra o TEXTO EXIBIDO do orbe (identifiedDisplayName +
+identifiedDescriptionName do global `tbl` do iteminfo, resolvido via
+`ItemDB_To_ItemID[AegisName]`), porque os AegisNames
+("Glacier_F_Orb_98") não revelam o efeito. Sem iteminfo/id, cai pro
+AegisName e mantém o orbe visível. A lista aleatória (EnchantRateTbl)
+fica SEM filtrar de propósito.
 
-Arquivos:
+Categorias (`EnchantFilterWords`): 1 Status (str/agi/vit/int/dex/luk/
+crt/pow/sta/wis/spl); 2 Ataque (atk/matk/critical/hit/damage/physical/
+magic); 3 Defesa (def/mdef/mres/reflect/tolerance/resistance); 4
+Cast/Delay (cast/delay/fixed/casttime); 5 HP/SP (hp/sp/heal/recover/
+drain); 6 Tam/Raça/Elem (size/race/element/property/ghost/boss/...).
+Casamento por descrição gera alguns falso-positivos (orbe entra em 2
+categorias) — preferível a esconder orbe válido. Qualidade conferida
+em simulação Lua (lupa, lub real + iteminfo real): grupo 200 slot 3:
+464 → 183 no Status, com STR/CRT/ATK coerentes.
+
+Arquivos client (fora de repo; restart do client obrigatório):
 - `<pasta-do-client>\data\luafiles514\lua files\Enchant\EnchantList_f.lub` —
-  patch aplicado (helpers + decode + filtro no loop perfect); backup
-  `EnchantList_f.lub.bak_pre_filtro` na mesma pasta. Restart do client
-  obrigatório depois de mudar esse lub.
-- rathena commit `8273d4c`: `src/map/script.cpp` + `src/map/clif.cpp` +
-  submenu de filtro no case 8 do `npc/custom/teste_pedras_visuais.txt`.
+  decode + `EnchantFilterWords`/`HasWord`/`Match` + pseudo-orbes +
+  `LoadAllData` construindo variantes; backup `.bak_pre_filtro`.
+- `<pasta-do-client>\SystemEN\itemInfo_C.lua` — 7 entradas em `tbl_override`
+  ("FILTRO: Status/Ataque/Defesa/Cast-Delay/HP-SP/Tam-Raca-Elemento/
+  Todos"). ItemInfo_C não tem backup próprio desta edição; para
+  reverter, remover as entradas [1000419-22, 26, 27, 1000430].
+- NPC `teste_pedras_visuais.txt` case 8: SEM submenu — abre
+  `item_enchant(grupo)` puro; o filtro é escolhido na janela.
+- Validação local: simulação Lua (pip lupa) executando os dois lubs com
+  mocks dos `C_*`, `tbl` real e `ItemDB_To_ItemID` extraído do GRF
+  (pares em `%TEMP%\itemdb_pairs.json`).
