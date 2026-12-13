@@ -644,3 +644,41 @@ enchant via `LoadFailed`):
   têm orbes distintos no kRO — e a lista de orbes da janela é por grupo,
   não por item). Grupos 200/201 acessíveis pelo case 7. Restart do client
   só quando o lub mudar; mudança de NPC/yml basta reload do map-server.
+
+### Filtro de orbes DENTRO da janela oficial (2026-12-13, RE concluída)
+
+Problema: grupos grandes (200/201, ou o 25 de armor) mostram ~50 orbes
+por slot na janela oficial, sem filtro. Solução sem patchear o exe:
+`EnchantList_f.lub` é texto e a ponte Lua→nativo chama
+`GetEnchantInfo(in_EnchantNum)` para montar a lista — o índice que vem
+do servidor via `item_enchant()` passa por essa função.
+
+Mecanismo (índice encodado): `indice = filtro*1000000 + grupo`
+(filtro 0 = sem filtro). Fluxo:
+- NPC chama `item_enchant(filtro*1000000 + grupo)` → packet ZC_UI_OPEN_V3
+  com o valor codificado.
+- `script.cpp` `buildin_item_enchant` (rathena `8273d4c`): valida
+  `exists(indice % 1000000)` e manda o valor codificado intacto.
+- Client: `GetEnchantInfo` decodifica (`realNum = num % 1000000`), busca
+  `Table[realNum]` e, no loop de `PerfectECTbl`, só registra orbe cujo
+  nome casar com o padrão do filtro (`EnchantFilterMatch`, match
+  case-insensitive em `string.lower`). A lista aleatória
+  (EnchantRateTbl) fica SEM filtrar de propósito.
+- Server de volta: client ecoa o valor codificado no CZ_REQUEST_*;
+  comparação `sd->state.item_enchant_index != p->enchant_group` continua
+  intacta (ambos codificados); os 4 handlers do `clif.cpp` (general,
+  perfect, upgrade, reset) fazem `find(p->enchant_group % 1000000)`.
+
+Categorias (Lua `EnchantFilterPattern` + submenu do case 8):
+1 Status (str|agi|vit|int|dex|luk); 2 Ataque (atk|matk|critical|hit|
+force|perfect); 3 Defesa (def|mdef|mres|res|reflect); 4 Cast/Delay
+(cast|delay|fixed); 5 HP/SP (hp|sp|heal|recover|drain); 6
+Size/Race/Element (size|race|element|ghost|boss).
+
+Arquivos:
+- `<pasta-do-client>\data\luafiles514\lua files\Enchant\EnchantList_f.lub` —
+  patch aplicado (helpers + decode + filtro no loop perfect); backup
+  `EnchantList_f.lub.bak_pre_filtro` na mesma pasta. Restart do client
+  obrigatório depois de mudar esse lub.
+- rathena commit `8273d4c`: `src/map/script.cpp` + `src/map/clif.cpp` +
+  submenu de filtro no case 8 do `npc/custom/teste_pedras_visuais.txt`.
