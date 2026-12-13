@@ -544,7 +544,9 @@ depende de caminho fixo.
 
 ## EULA da intro (RE do exe — PAUSADO, 2026-12-13)
 
-Objetivo: abrir o client direto no login, sem o clique no "agree" da EULA.
+Objetivo: abrir o client direto no login, sem o clique no "agree" da EULA,
+para facilitar o teste in-game dos **encantamentos das armas Glacier** (UI de
+enchant, grupos 31/47 — NPC "Visual Stones", já funcional).
 **Estado atual do exe (`<pasta-do-client>\2025-07-16_Ragexe_175220998_clientinfo_patched.exe`,
 md5 `dbb122e53c81ac865fafd0fefafad5e8`): comportamento 100% oficial — EULA
 aparece e o clique no agree funciona normal.** Backup limpo pré-EULA:
