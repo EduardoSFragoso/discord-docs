@@ -608,31 +608,34 @@ scratchpad da sessão (`eula-progress.md`).
 - Globals livres achados: `[0x15ff83c]` (zero refs no .text). `[0x15ff838]`
   TEM refs — não usar. Não há caves 0xCC ≥64B no .text.
 
-## UI de enchant com TODAS as opções (grupos combinados 200/201, 2026-12-13)
+## UI de enchant (grupos combinados 200/201 + navegador de famílias, 2026-12-13)
 
-Pedido: uma única janela de enchant listando todos os equips (Glacier,
-Booster, Temporal etc.) e todos os orbes. A janela 2021+ é alimentada por
+A janela de enchant 2021+ é alimentada por
 `data/luafiles514/lua files/Enchant/EnchantList.lub` (texto editável;
-`EnchantList_f.lub` é o functional que define `CreateEnchantInfo` e as
-validações) indexado por `Table[N]`, N = Id do `item_enchant.yml`.
+`EnchantList_f.lub` é o functional com as validações) indexado por
+`Table[N]`, N = Id do `item_enchant.yml`.
 
-Restrições duras descobertas no teste in-game (uma violação quebra TODAS as
-UIs de enchant via `LoadFailed`):
-- Alvo já usado em qualquer outro grupo precisa `AddTargetItem_Duplicate`
-  (o `AddTargetItem` consulta `GlobalTargetItemTbl` global).
-- O client exige `slotNum >= slotCount` do item para TODO slot da
-  `SetSlotOrder` da tabela — por isso não existe grupo único: dois grupos
-  por classe de slot real:
-  - **Id 200** (Order 3,2,1): 435 alvos com 0–1 slot (inclui Glacier base,
-    Dim e costumes).
-  - **Id 201** (Order 3,2): 223 alvos com 2 slots.
-  - Alvos com 3+ slots não existem no yml; slotCount 4 é impossível.
-- Conteúdo: todos os orbes de `db/re/item_enchant.yml` como PerfectEnchants
-  **sem materiais e sem zeny** (slots 3/2/1 = 464/741/504 orbes), nomes
-  filtrados pela whitelist do próprio lub.
+Restrições duras do client (violar qualquer uma quebra TODAS as UIs de
+enchant via `LoadFailed`):
+- Alvo já usado em outro grupo precisa `AddTargetItem_Duplicate` (o
+  `AddTargetItem` consulta `GlobalTargetItemTbl` global).
+- O client exige `slotNum >= slotCount` do item para todo slot da
+  `SetSlotOrder` — por isso grupo combinado é dividido por classe de slot:
+  **Id 200** (Order 3,2,1): 435 alvos com 0–1 slot; **Id 201** (Order 3,2):
+  223 alvos com 2 slots; slotCount 4 é impossível.
+- Conteúdo: todos os orbes do yml como PerfectEnchants (slots 3/2/1 =
+  464/741/504), nomes filtrados pela whitelist do lub e **custo real
+  extraído do próprio EnchantList.lub** (AddPerfectEnchant/SetRequire,
+  primeira ocorrência vence; conferido orbe a orbe yml==lub).
+- Limitações: a lista de orbes é por grupo/slot, não por item (todo alvo
+  da tabela mostra os mesmos orbes); com custo real, orbe sem material no
+  inventário não aparece na lista.
 - Server: `rathena/db/import/item_enchant.yml` (gitignore — só local).
-- Client: blocos `Table[200]`/`Table[201]` appendados em `EnchantList.lub`;
+- Client: blocos `Table[200]`/`Table[201]` no fim do `EnchantList.lub`;
   backup `EnchantList.lub.bak_pre_todos` na mesma pasta.
-- NPC: case 8 do `teste_pedras_visuais.txt` (rathena `a720fa1`) abre
-  submenu 200/201; case 7 aceita Id até 201. Exige restart do client (lub
-  carrega no boot) e reload do map-server.
+- NPC `teste_pedras_visuais.txt`: case 7 aceita Id até 201; case 8
+  (rathena `cf5e037`) é o **navegador de famílias** — 138 grupos do yml em
+  menu paginado (20/página), cada um abre a UI oficial do grupo (só os
+  orbes da família, custo original, alvos filtrados pelo inventário).
+  Grupos 200/201 acessíveis pelo case 7. Restart do client só quando o lub
+  mudar; mudança de NPC/yml basta reload do map-server.
