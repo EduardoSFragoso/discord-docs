@@ -607,3 +607,25 @@ scratchpad da sessão (`eula-progress.md`).
   word `0x15e819a`) direto para o "login screen".
 - Globals livres achados: `[0x15ff83c]` (zero refs no .text). `[0x15ff838]`
   TEM refs — não usar. Não há caves 0xCC ≥64B no .text.
+
+## UI de enchant com TODAS as opções (grupo combinado Id 200, 2026-12-13)
+
+Pedido: uma única janela de enchant listando todos os equips (Glacier,
+Booster, Temporal etc.) e todos os orbes. A janela 2021+ é alimentada por
+`data/luafiles514/lua files/Enchant/EnchantList.lub` (texto editável;
+`EnchantList_f.lub` é o functional que define `CreateEnchantInfo` e as
+validações) indexado por `Table[N]`, N = Id do `item_enchant.yml`.
+
+- Grupo novo **Id 200**: todos os TargetItems (658) e todos os orbes
+  (slots 3/2/1/0 = 464/741/504/171) de `db/re/item_enchant.yml` como
+  PerfectEnchants **sem materiais e sem zeny** (schema permite: Price 0,
+  Materials null; no Lua `AddPerfectEnchant("orb", 0)`).
+- Server: `rathena/db/import/item_enchant.yml` (gitignore — só local).
+- Client: bloco `Table[200]` appendado em `EnchantList.lub`; backup
+  `EnchantList.lub.bak_pre_todos` na mesma pasta. Nomes filtrados pela
+  whitelist do próprio lub (droppados 11 alvos + 61 orbes que não
+  existem nele) — um nome desconhecido no Lua quebra TODAS as UIs
+  (`LoadFailed`).
+- NPC: case 8 do `teste_pedras_visuais.txt` (rathena `b32a47b`) abre
+  `item_enchant(200)`. Exige restart do client (lub carrega no boot) e
+  reload do map-server.
