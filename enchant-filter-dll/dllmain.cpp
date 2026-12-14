@@ -209,7 +209,10 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 			if (lo < 1000000ul && lo != g_origLo) {
 				g_origLo = lo;
 				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
-				ProxyLog("captura orig lo=%lu hi=%lu", lo, g_origHi);
+				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
+				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
+				ProxyLog("captura orig lo=%lu hi=%lu container=%p armas=%d",
+					lo, g_origHi, (void*)container, nItens);
 			}
 		}
 
@@ -257,13 +260,16 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				ProxyLog("timeout fase 1 — reaproveitando janela");
 			}
 		}
-		else if (g_phase == 2 && GetTickCount() - g_phaseTick >= 120) {
+		else if (g_phase == 2 && GetTickCount() - g_phaseTick >= 600) {
 			wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 			if (!wnd)
 				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 			if (wnd) {
 				Game_SetupEnchantUI(wnd, g_targetLo, g_targetHi);
-				ProxyLog("Setup(%lu,%lu) wnd=%p", g_targetLo, g_targetHi, wnd);
+				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
+				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
+				ProxyLog("Setup(%lu,%lu) wnd=%p container=%p armas=%d",
+					g_targetLo, g_targetHi, wnd, (void*)container, nItens);
 				if (!Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID))
 					ProxyLog("janela sumiu apos Setup (container ausente?)");
 			}
