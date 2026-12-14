@@ -797,3 +797,21 @@ Endereços-chave (exe, base 0x400000):
 - Janela enchant: id `0x2716` (+0x2c); rect pos +0x14/+0x18, size
   +0x1c/+0x20; luaIndex +0xf8/+0xfc; container +0x100; flag ativação +0x58;
   vtable `0x1042ab4`.
+
+### Pseudo-orbes removidos do client (2026-12-14, decisão do usuário)
+
+O mecanismo de filtro é EXCLUSIVAMENTE o dropdown da proxy. As pseudo-orbes
+(FILTRO: ...) foram removidas do client:
+- `EnchantList_f.lub`: removidos os defs `EnchantFilterOrbs`/`OrbsAll`, o
+  bloco `if tem_filtro` no `GetEnchantInfo` (inserção das pedras) e o
+  cálculo `maior`/`tem_filtro` dele. Mantidos `EnchantFilterMatch`,
+  `EnchantFilterWords`, `EnchantOrbClasses` e o `LoadAllData` que pré-constrói
+  as variantes filtro*1000000+grupo (o dropdown depende disso). Backup
+  `.bak_pre_removeorbs`.
+- `itemInfo_C.lua`: `tbl_override` esvaziado (só tinha as 17 entradas FILTRO).
+  Backup `.bak_pre_removeorbs`. Restart do client obrigatório.
+- Validação: simulação lupa Lua 5.1 (o client embute Lua 5.0; o `_f` usa
+  `arg` vararg) com `Table` sintética: `LoadAllData` OK; sem filtro 21 orbes
+  / 0 pseudo; Status 20 (ATK fora); Espadachim 0. No servidor, o ignore de
+  clique em pseudo-orbe (`clif.cpp`, commit `c62d615`) fica como rede de
+  segurança — não há mais como clicar numa pedra, mas o decode não faz mal.
