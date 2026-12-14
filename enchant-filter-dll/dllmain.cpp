@@ -18,6 +18,7 @@
 //   luaIndex atual:   wnd+0xf8 (lo) / wnd+0xfc (hi)
 #include <windows.h>
 #include <commctrl.h>
+#include <stdarg.h>
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -132,7 +133,44 @@ static bool g_tracking = false;
 // luaIndex sintetico — "Sem filtro" precisa reabrir com o par original.
 static volatile unsigned long g_origLo = 0;
 static volatile unsigned long g_origHi = 0;
-static volatile bool g_applying = false; // true durante fechar+recriar+Setup
+// Troca de filtro em 2 fases: o fechamento pela UI root (0xa2e770) e
+// diferido — a janela so sai do registro depois que o jogo processa a
+// fila. Recriar na mesma chamada pegava a janela em destruicao e a
+// populacao ficava vazia. Fase 1 = fechou, aguardando sumir; fase 2 =
+// sumiu, aguardando um tick para recriar e popular.
+static volatile long g_phase = 0;
+static volatile bool g_applying = false; // overlay nao pisca durante a troca
+static unsigned long g_targetLo = 0, g_targetHi = 0;
+static DWORD g_phaseTick = 0;
+
+// ---------------------------------------------------------------------------
+// Log de diagnostico (no diretorio do exe do jogo)
+// ---------------------------------------------------------------------------
+static void ProxyLog(const char* fmt, ...)
+{
+	char buf[1024];
+	va_list args;
+	va_start(args, fmt);
+	wvsprintfA(buf, fmt, args);
+	va_end(args);
+
+	char path[MAX_PATH];
+	GetModuleFileNameA(nullptr, path, MAX_PATH);
+	int len = lstrlenA(path);
+	while (len > 0 && path[len - 1] != '\\') len--;
+	path[len] = '\0';
+	lstrcatA(path, "enchant_proxy.log");
+
+	char line[1100];
+	int n = wsprintfA(line, "[%08lu] %s\r\n", GetTickCount(), buf);
+	HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
+		OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (h != INVALID_HANDLE_VALUE) {
+		DWORD written = 0;
+		WriteFile(h, line, n, &written, nullptr);
+		CloseHandle(h);
+	}
+}
 
 struct FilterDef { const wchar_t* name; unsigned long code; };
 static const FilterDef g_filters[] = {
@@ -164,42 +202,76 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 {
 	if (code >= 0) {
 		void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+
 		// captura o luaIndex original sempre que a janela esta limpa
-		if (wnd && !g_applying) {
+		if (wnd && g_phase == 0) {
 			unsigned long lo = *(unsigned long*)((char*)wnd + 0xf8);
-			if (lo < 1000000ul) {
+			if (lo < 1000000ul && lo != g_origLo) {
 				g_origLo = lo;
 				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
+				ProxyLog("captura orig lo=%lu hi=%lu", lo, g_origHi);
 			}
 		}
-		if (g_pendingFilter >= 0) {
+
+		if (g_phase == 0 && g_pendingFilter >= 0) {
 			long filtro = g_pendingFilter;
 			g_pendingFilter = -1;
-			if (wnd) {
-				unsigned long origLo = g_origLo;
-				unsigned long origHi = g_origHi;
-				if (!origLo) { // fallback: grupo atual da janela
-					origLo = *(unsigned long*)((char*)wnd + 0xf8) % 1000000ul;
-					origHi = *(unsigned long*)((char*)wnd + 0xfc);
-				}
-				unsigned long lo, hi;
-				if (filtro == 0) {
-					lo = origLo;
-					hi = origHi;
-				}
-				else {
-					lo = (unsigned long)filtro * 1000000ul + origLo % 1000000ul;
-					hi = 0;
-				}
-				// Setup numa janela ja aberta ADICIONA um item-alvo a lista;
-				// e preciso fechar e recriar a janela antes de popular.
+			unsigned long origLo = g_origLo;
+			unsigned long origHi = g_origHi;
+			if (!origLo && wnd) { // fallback: grupo atual da janela
+				origLo = *(unsigned long*)((char*)wnd + 0xf8) % 1000000ul;
+				origHi = *(unsigned long*)((char*)wnd + 0xfc);
+				ProxyLog("fallback orig lo=%lu hi=%lu", origLo, origHi);
+			}
+			if (filtro == 0) {
+				g_targetLo = origLo;
+				g_targetHi = origHi;
+			}
+			else {
+				g_targetLo = (unsigned long)filtro * 1000000ul + origLo % 1000000ul;
+				g_targetHi = 0;
+			}
+			ProxyLog("filtro=%ld orig=(%lu,%lu) alvo=(%lu,%lu) wnd=%p",
+				filtro, origLo, origHi, g_targetLo, g_targetHi, wnd);
+			if (wnd && origLo) {
+				g_phase = 1;
+				g_phaseTick = GetTickCount();
 				g_applying = true;
 				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-				if (wnd)
-					Game_SetupEnchantUI(wnd, lo, hi);
-				g_applying = false;
+				ProxyLog("fechou (fase 1)");
 			}
+			else {
+				ProxyLog("acao ignorada (wnd=%p origLo=%lu)", wnd, origLo);
+			}
+		}
+		else if (g_phase == 1) {
+			if (!wnd) {
+				g_phase = 2;
+				g_phaseTick = GetTickCount();
+				ProxyLog("janela destruida (fase 2)");
+			}
+			else if (GetTickCount() - g_phaseTick > 3000) {
+				// nao saiu do registro: reaproveita a janela existente
+				g_phase = 2;
+				g_phaseTick = GetTickCount();
+				ProxyLog("timeout fase 1 — reaproveitando janela");
+			}
+		}
+		else if (g_phase == 2 && GetTickCount() - g_phaseTick >= 120) {
+			wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+			if (!wnd)
+				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+			if (wnd) {
+				Game_SetupEnchantUI(wnd, g_targetLo, g_targetHi);
+				ProxyLog("Setup(%lu,%lu) wnd=%p", g_targetLo, g_targetHi, wnd);
+				if (!Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID))
+					ProxyLog("janela sumiu apos Setup (container ausente?)");
+			}
+			else {
+				ProxyLog("falha ao recriar janela");
+			}
+			g_phase = 0;
+			g_applying = false;
 		}
 	}
 	return CallNextHookEx(g_msgHook, code, wParam, lParam);
@@ -315,6 +387,18 @@ static BOOL CALLBACK EnumProc(HWND hwnd, LPARAM lp)
 
 static DWORD WINAPI InitThread(LPVOID)
 {
+	// log fresco por sessao
+	{
+		char path[MAX_PATH];
+		GetModuleFileNameA(nullptr, path, MAX_PATH);
+		int len = lstrlenA(path);
+		while (len > 0 && path[len - 1] != '\\') len--;
+		path[len] = '\0';
+		lstrcatA(path, "enchant_proxy.log");
+		DeleteFileA(path);
+		ProxyLog("proxy iniciada");
+	}
+
 	// aguarda a janela principal do jogo
 	for (int i = 0; i < 600; i++) {
 		Sleep(500);
@@ -327,6 +411,8 @@ static DWORD WINAPI InitThread(LPVOID)
 	}
 	if (!g_gameHwnd) return 1;
 	g_gameThreadId = GetWindowThreadProcessId(g_gameHwnd, nullptr);
+	ProxyLog("janela do jogo encontrada: hwnd=%p thread=%lu",
+		g_gameHwnd, g_gameThreadId);
 
 	// hook de mensagens da thread do jogo (executa acoes pendentes)
 	g_msgHook = SetWindowsHookExW(WH_GETMESSAGE, GameMsgHook,
