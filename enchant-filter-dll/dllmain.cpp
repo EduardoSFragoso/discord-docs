@@ -106,12 +106,15 @@
 // ---------------------------------------------------------------------------
 typedef void* (__thiscall* FindWindowInRoot_t)(void* root, int id);
 typedef void* (__thiscall* CreateGameWindow_t)(void* root, int id);
+typedef void (__thiscall* CloseGameWindow_t)(void* root, int id);
 typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned long hi);
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
 
 static FindWindowInRoot_t Game_FindWindow = (FindWindowInRoot_t)0x00a47b90;
+static CreateGameWindow_t Game_CreateWindow = (CreateGameWindow_t)0x00a39340;
+static CloseGameWindow_t Game_CloseWindow = (CloseGameWindow_t)0x00a2e770;
 static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
 
 // ---------------------------------------------------------------------------
@@ -124,6 +127,12 @@ static HWND g_combo = nullptr;
 static HHOOK g_msgHook = nullptr;
 static volatile long g_pendingFilter = -1; // -1 = nada; 0..16 = filtro
 static bool g_tracking = false;
+// luaIndex original do grupo (janela recem-aberta pelo servidor, lo < 1000000).
+// Necessario porque, apos o primeiro filtro, wnd+0xf8 passa a guardar o
+// luaIndex sintetico — "Sem filtro" precisa reabrir com o par original.
+static volatile unsigned long g_origLo = 0;
+static volatile unsigned long g_origHi = 0;
+static volatile bool g_applying = false; // true durante fechar+recriar+Setup
 
 struct FilterDef { const wchar_t* name; unsigned long code; };
 static const FilterDef g_filters[] = {
@@ -153,16 +162,44 @@ static const int g_nFilters = sizeof(g_filters) / sizeof(g_filters[0]);
 // ---------------------------------------------------------------------------
 static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 {
-	if (code >= 0 && g_pendingFilter >= 0) {
-		long filtro = g_pendingFilter;
-		g_pendingFilter = -1;
+	if (code >= 0) {
 		void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-		if (wnd) {
+		// captura o luaIndex original sempre que a janela esta limpa
+		if (wnd && !g_applying) {
 			unsigned long lo = *(unsigned long*)((char*)wnd + 0xf8);
-			unsigned long grupo = lo % 1000000ul;
-			if (filtro != 0)
-				lo = filtro * 1000000ul + grupo;
-			Game_SetupEnchantUI(wnd, lo, 0);
+			if (lo < 1000000ul) {
+				g_origLo = lo;
+				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
+			}
+		}
+		if (g_pendingFilter >= 0) {
+			long filtro = g_pendingFilter;
+			g_pendingFilter = -1;
+			if (wnd) {
+				unsigned long origLo = g_origLo;
+				unsigned long origHi = g_origHi;
+				if (!origLo) { // fallback: grupo atual da janela
+					origLo = *(unsigned long*)((char*)wnd + 0xf8) % 1000000ul;
+					origHi = *(unsigned long*)((char*)wnd + 0xfc);
+				}
+				unsigned long lo, hi;
+				if (filtro == 0) {
+					lo = origLo;
+					hi = origHi;
+				}
+				else {
+					lo = (unsigned long)filtro * 1000000ul + origLo % 1000000ul;
+					hi = 0;
+				}
+				// Setup numa janela ja aberta ADICIONA um item-alvo a lista;
+				// e preciso fechar e recriar a janela antes de popular.
+				g_applying = true;
+				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+				if (wnd)
+					Game_SetupEnchantUI(wnd, lo, hi);
+				g_applying = false;
+			}
 		}
 	}
 	return CallNextHookEx(g_msgHook, code, wParam, lParam);
@@ -229,7 +266,10 @@ static void CreateOverlay()
 static void UpdateOverlay()
 {
 	void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-	if (wnd && !g_tracking) {
+	if (g_applying) {
+		// janela em recriacao: manter o overlay como esta
+	}
+	else if (wnd && !g_tracking) {
 		g_tracking = true;
 		CreateOverlay();
 	}
@@ -292,8 +332,7 @@ static DWORD WINAPI InitThread(LPVOID)
 	g_msgHook = SetWindowsHookExW(WH_GETMESSAGE, GameMsgHook,
 		GetModuleHandleW(nullptr), g_gameThreadId);
 
-	// loop do overlay
-	CreateOverlay();
+	// loop do overlay: o overlay so existe enquanto a janela de enchant estiver aberta
 	for (;;) {
 		MSG msg;
 		while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
