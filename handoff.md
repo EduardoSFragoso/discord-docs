@@ -815,3 +815,35 @@ O mecanismo de filtro é EXCLUSIVAMENTE o dropdown da proxy. As pseudo-orbes
   / 0 pseudo; Status 20 (ATK fora); Espadachim 0. No servidor, o ignore de
   clique em pseudo-orbe (`clif.cpp`, commit `c62d615`) fica como rede de
   segurança — não há mais como clicar numa pedra, mas o decode não faz mal.
+
+### Filtro NATIVO v2 na proxy (2026-12-14, re-Setup ao vivo)
+
+O dropdown Win32 (overlay) continuava com defeitos de integração (cursor
+Windows sobre o dropdown, janela sem interação pós-troca em alguns ciclos,
+latência de 2 fases). O usuário pediu para abandonar os micro-ajustes e ir
+de RE: função nativa de filtro + aba nativa na UI. RE completa documentada
+em `docs/re-janela-enchant.md` **seção 7** (ler antes de mexer). Resumo:
+
+- **Causa da duplicação no Setup ao vivo:** `0x9c07e0` limpa os controles do
+  renderer (`0x9a70a0`, lista em `[wnd+0xf4]+0xd0`) mas NÃO limpa a
+  `std::list` de nós de display do page em `[wnd+0xe0]+0xd4` — só insere.
+- **Filtro nativo (implementado no dllmain.cpp):** na troca, executar na
+  thread do jogo (hook WH_GETMESSAGE):
+  `0x7936c0(page+0xd4, sentinela)` (cdecl; libera nós de dados com dtors),
+  sentinela self-linked (`[+0]=sentinela`, `[+4]=sentinela`),
+  `[page+0xd8]=0` (_Mysize), `0x9b51e0(page)` (thiscall; destrói
+  CUITargetItems do vector `[page+0xc8..0xcc]`), depois
+  `0x9c07e0(wnd, lo, hi)` na janela VIVA. Sem fechar/recriar: nada de
+  `[mgr+0x30]`, `+0x58`, janela zombie ou latência.
+- O caminho antigo (fechar `0xa2e770` + recriar `0xa39340` em 2 fases) foi
+  REMOVIDO do dllmain.cpp, junto com os typedefs/estado (`g_phase` etc.).
+- O dropdown segue como gatilho VISUAL temporário; meta final é a aba
+  nativa (RE mapeado na seção 7.5 do doc: botões Random/Confirm criados
+  em `0x9bae00` — alloc 0x1c8, ctor `0x9b2990`, SetSize 0x26×0x14,
+  SetButtonImages `0x9a6600`, clique = vtable+0x3c; PENDENTE achar o
+  dispatch genérico de clique e a init dos ctors intermediários inlined).
+- As 3 tabs atuais (Common/Upgrade/Reset) nascem de bytecode Lua EMBUTIDO
+  no exe (não dá para editar por arquivo); as imagens ficam em
+  `data\texture\유저인터페이스\EnchantUI\`.
+- **Aguardando teste in-game** (uma etapa por mensagem): abrir janela,
+  trocar filtro, conferir sem duplicação, sem trava, sem reabrir.

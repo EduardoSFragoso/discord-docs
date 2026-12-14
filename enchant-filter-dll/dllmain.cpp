@@ -2,20 +2,40 @@
 // Encaminha todas as exportacoes para binkw32_real.dll (DLL original renomeada)
 // e adiciona um dropdown de filtro na janela de enchant.
 //
-// Design: overlay GDI (window WS_POPUP com ComboBox real) ancorado na area
-// do cliente, sem hooks D3D. A acao do filtro roda na thread do jogo via
-// hook WH_GETMESSAGE, chamando CUIEnchantUI::Setup (0x9c07e0) com o
-// luaIndex encodado filtro*1000000 + grupo — mesmo formato do mecanismo
-// de pseudo-orbes do rAthena.
+// Design: overlay GDI (window WS_POPUP com ComboBox real owner-draw no estilo
+// das tabs da UI do jogo), ancorado na linha de tabs da janela de enchant
+// (rect da janela: pos +0x1c/+0x20, size +0x14/+0x18, coords client).
+// A acao do filtro roda na thread do jogo via hook WH_GETMESSAGE:
+//
+//   CUIEnchantUI::Setup (0x9c07e0) com o luaIndex encodado
+//   filtro*1000000 + grupo — o client decodifica no GetEnchantInfo do
+//   EnchantList_f.lub (variantes pre-construidas no LoadAllData).
+//
+//   Filtro NATIVO (v2): troca de filtro SEM fechar a janela. O Setup
+//   (0x9c07e0) re-executado na janela viva limpa os controles do renderer
+//   (0x9a70a0) mas NAO limpa a lista de nos de display do page
+//   ([wnd+0xe0]+0xd4, std::list MSVC) — re-Setup puro duplica a arma.
+//   A troca correta, na thread do jogo:
+//     0x7936c0(page+0xd4, sentinela)  — libera nos de dados (com dtors)
+//     sentinela->next = sentinela->prev = sentinela; _Mysize = 0
+//     0x9b51e0(page)                  — destruir controles antigos (defensivo)
+//     0x9c07e0(wnd, lo, hi)           — re-Setup na janela VIVA
+//   Janela nunca fecha: sem gate de input ([mgr+0x30]), sem janela zombie,
+//   sem latencia de 2 fases. Detalhes: docs/re-janela-enchant.md secao 7.
+//
+//   UI: o dropdown Win32 permanece APENAS como gatilho visual temporario;
+//   a meta final e uma aba nativa na linha de tabs (RE mapeado na secao 7.5
+//   do doc: classe de botao 0x9b2990/0x9bae00, clique = vtable+0x3c).
 //
 // Endereços (exe sem ASLR, base 0x400000):
-//   mgr singleton:    dword [0x12550d4]  (nao usado diretamente)
+//   mgr singleton:    dword [0x12550d4]
 //   UI root:          0x131f4e8          (ecx das chamadas thiscall)
 //   id da janela:     0x2716
 //   FindWindow:       0xa47b90   thiscall(ecx=root, push id) -> ptr ou null
 //   CreateWindow:     0xa39340   thiscall(ecx=root, push id) -> ptr
 //   Setup(lo,hi):     0x9c07e0   thiscall(wnd, push hi, push lo)
 //   luaIndex atual:   wnd+0xf8 (lo) / wnd+0xfc (hi)
+#define _WIN32_WINNT 0x0501
 #include <windows.h>
 #include <commctrl.h>
 #include <stdarg.h>
@@ -106,25 +126,21 @@
 // Pontos de entrada do jogo
 // ---------------------------------------------------------------------------
 typedef void* (__thiscall* FindWindowInRoot_t)(void* root, int id);
-typedef void* (__thiscall* CreateGameWindow_t)(void* root, int id);
-typedef void (__thiscall* CloseGameWindow_t)(void* root, int id);
 typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned long hi);
-typedef void (__thiscall* SetTopWindow_t)(void* root, void* wnd);
+// limpeza da lista de nos de display do page (docs/re-janela-enchant.md 7.3)
+typedef void (__cdecl* EraseListNodes_t)(void* list, void* head);
+typedef void (__thiscall* ClearTargetItems_t)(void* page);
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
-// mgr de enchant: [0x12550d4]. O gate de input da janela (vtable+0x24 ->
-// 0x9c1cb0) exige [mgr+0x30]==0; o fluxo natural (0x652a00) zera esse flag
-// apos o Setup. Sem isso o HitTest falha e a janela fica morta pro mouse.
-static void* const K_ENCHANT_MGR = (void*)0x12550d4;
 
 static FindWindowInRoot_t Game_FindWindow = (FindWindowInRoot_t)0x00a47b90;
-static CreateGameWindow_t Game_CreateWindow = (CreateGameWindow_t)0x00a39340;
-static CloseGameWindow_t Game_CloseWindow = (CloseGameWindow_t)0x00a2e770;
-// Hit-test do root: 0xa336d0 thiscall(root, x, y) -> janela sob o ponto
-// (gate de input: vtable+0x24 -> IsInputEnabled 0x9c1cb0, le [mgr+0x30])
+// Setup: reseta renderer, reconstrói nós, seta [wnd+0xe1]=1 (redraw)
 static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
-static SetTopWindow_t Game_SetTopWindow = (SetTopWindow_t)0x00a4ba80;
+// 0x7936c0: apaga nos de dados da std::list (preserva a sentinela);
+// 0x9b51e0: destrói os CUITargetItem do vector [page+0xc8..0xcc]
+static EraseListNodes_t Game_EraseListNodes = (EraseListNodes_t)0x007936c0;
+static ClearTargetItems_t Game_ClearTargetItems = (ClearTargetItems_t)0x009b51e0;
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -134,6 +150,7 @@ static DWORD g_gameThreadId = 0;
 static HWND g_overlay = nullptr;
 static HWND g_combo = nullptr;
 static HHOOK g_msgHook = nullptr;
+static HFONT g_font = nullptr;
 static volatile long g_pendingFilter = -1; // -1 = nada; 0..16 = filtro
 static bool g_tracking = false;
 // luaIndex original do grupo (janela recem-aberta pelo servidor, lo < 1000000).
@@ -141,15 +158,6 @@ static bool g_tracking = false;
 // luaIndex sintetico — "Sem filtro" precisa reabrir com o par original.
 static volatile unsigned long g_origLo = 0;
 static volatile unsigned long g_origHi = 0;
-// Troca de filtro em 2 fases: o fechamento pela UI root (0xa2e770) e
-// diferido — a janela so sai do registro depois que o jogo processa a
-// fila. Recriar na mesma chamada pegava a janela em destruicao e a
-// populacao ficava vazia. Fase 1 = fechou, aguardando sumir; fase 2 =
-// sumiu, aguardando um tick para recriar e popular.
-static volatile long g_phase = 0;
-static volatile bool g_applying = false; // overlay nao pisca durante a troca
-static unsigned long g_targetLo = 0, g_targetHi = 0;
-static DWORD g_phaseTick = 0;
 
 // ---------------------------------------------------------------------------
 // Log de diagnostico (no diretorio do exe do jogo)
@@ -212,7 +220,7 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 		void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 
 		// captura o luaIndex original sempre que a janela esta limpa
-		if (wnd && g_phase == 0) {
+		if (wnd) {
 			unsigned long lo = *(unsigned long*)((char*)wnd + 0xf8);
 			if (lo < 1000000ul && lo != g_origLo) {
 				g_origLo = lo;
@@ -221,7 +229,7 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 			}
 		}
 
-		if (g_phase == 0 && g_pendingFilter >= 0) {
+		if (g_pendingFilter >= 0) {
 			long filtro = g_pendingFilter;
 			g_pendingFilter = -1;
 			unsigned long origLo = g_origLo;
@@ -231,128 +239,263 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				origHi = *(unsigned long*)((char*)wnd + 0xfc);
 				ProxyLog("fallback orig lo=%lu hi=%lu", origLo, origHi);
 			}
+			unsigned long targetLo, targetHi;
 			if (filtro == 0) {
-				g_targetLo = origLo;
-				g_targetHi = origHi;
+				targetLo = origLo;
+				targetHi = origHi;
 			}
 			else {
-				g_targetLo = (unsigned long)filtro * 1000000ul + origLo % 1000000ul;
-				g_targetHi = 0;
+				targetLo = (unsigned long)filtro * 1000000ul + origLo % 1000000ul;
+				targetHi = 0;
 			}
-			ProxyLog("filtro=%ld orig=(%lu,%lu) alvo=(%lu,%lu) wnd=%p",
-				filtro, origLo, origHi, g_targetLo, g_targetHi, wnd);
 			if (wnd && origLo) {
-				g_phase = 1;
-				g_phaseTick = GetTickCount();
-				g_applying = true;
-				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-				ProxyLog("fechou (fase 1)");
+				// Filtro nativo: limpa a lista de nos do page e re-executa
+				// o Setup NA JANELA VIVA (docs/re-janela-enchant.md 7.3).
+				void* page = *(void**)((char*)wnd + 0xe0);
+				if (page) {
+					void** listHead = (void**)((char*)page + 0xd4);
+					void* sentinel = *listHead;
+					unsigned long* size = (unsigned long*)((char*)page + 0xd8);
+					if (sentinel && *size > 0) {
+						Game_EraseListNodes(listHead, sentinel);
+						// sentinela self-linked: no+0 = prev, no+4 = next
+						((unsigned long*)sentinel)[0] = (unsigned long)sentinel;
+						((unsigned long*)sentinel)[1] = (unsigned long)sentinel;
+						*size = 0;
+					}
+					Game_ClearTargetItems(page);
+					Game_SetupEnchantUI(wnd, targetLo, targetHi);
+					ProxyLog("filtro nativo ao vivo filtro=%ld alvo=(%lu,%lu)",
+						filtro, targetLo, targetHi);
+				}
+				else {
+					ProxyLog("page nulo — filtro ignorado");
+				}
 			}
 			else {
 				ProxyLog("acao ignorada (wnd=%p origLo=%lu)", wnd, origLo);
 			}
-		}
-		else if (g_phase == 1) {
-			if (!wnd) {
-				g_phase = 2;
-				g_phaseTick = GetTickCount();
-				ProxyLog("janela destruida (fase 2)");
-			}
-			else if (GetTickCount() - g_phaseTick > 3000) {
-				// nao saiu do registro: reaproveita a janela existente
-				g_phase = 2;
-				g_phaseTick = GetTickCount();
-				ProxyLog("timeout fase 1 — reaproveitando janela");
-			}
-		}
-		else if (g_phase == 2 && GetTickCount() - g_phaseTick >= 600) {
-			wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-			if (!wnd)
-				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-			if (wnd) {
-				Game_SetupEnchantUI(wnd, g_targetLo, g_targetHi);
-				// restaura a janela recriada como janela ativa (input)
-				Game_SetTopWindow((void*)K_UIROOT, wnd);
-				// SetTopWindow ativa a janela e seta [wnd+0x58]=1 (flag de
-				// ativacao/update pendente, consumido por 0xa1ce10). Na janela
-				// natural esse flag esta 0; zeramos para igualar o estado.
-				*(unsigned long*)((char*)wnd + 0x58) = 0;
-				// Reabilita o input da janela: [mgr+0x30] deve ficar 0, como o
-				// fluxo natural (0x652a00) faz apos o Setup. O gate de input
-				// e IsInputEnabled (0x9c1cb0, vtable+0x24), usado pelo HitTest.
-				// Sem isso o HitTest do root falha e a janela fica morta pro mouse.
-				void* mgr = *(void**)K_ENCHANT_MGR;
-				if (mgr) {
-					*(unsigned long*)((char*)mgr + 0x30) = 0;
-					ProxyLog("filtro aplicado: Setup(%lu,%lu), mgr+0x30=0",
-						g_targetLo, g_targetHi);
-				}
-				else {
-					ProxyLog("mgr nulo — input da janela pode ficar travado");
-				}
-			}
-			else {
-				ProxyLog("falha ao recriar janela");
-			}
-			g_phase = 0;
-			g_applying = false;
 		}
 	}
 	return CallNextHookEx(g_msgHook, code, wParam, lParam);
 }
 
 // ---------------------------------------------------------------------------
-// Overlay: windowWS_POPUP com ComboBox
+// Overlay: WS_POPUP com ComboBox owner-draw no estilo das tabs da UI do jogo
 // ---------------------------------------------------------------------------
+// subclassacao: o combo e a ComboLBox tem cursor de classe do Windows;
+// ao interceptar WM_SETCURSOR, o cursor do jogo (setado na janela do jogo)
+// persiste sobre o dropdown
+static WNDPROC g_comboProcOrig = nullptr;
+static WNDPROC g_listProcOrig = nullptr;
+
+static LRESULT CALLBACK KeepCursorProc(HWND hwnd, UINT msg, WPARAM wParam,
+	LPARAM lParam)
+{
+	WNDPROC orig = (hwnd == g_combo) ? g_comboProcOrig : g_listProcOrig;
+	if (msg == WM_SETCURSOR)
+		return TRUE;
+	return CallWindowProcW(orig, hwnd, msg, wParam, lParam);
+}
+
+static void SubclassList()
+{
+	if (g_listProcOrig || !g_combo)
+		return;
+	COMBOBOXINFO ci = { sizeof(ci) };
+	if (GetComboBoxInfo(g_combo, &ci) && ci.hwndList) {
+		g_listProcOrig = (WNDPROC)SetWindowLongPtrW(ci.hwndList, GWLP_WNDPROC,
+			(LONG_PTR)KeepCursorProc);
+	}
+}
+
+static const int K_COMBO_W = 200;
+static const int K_COMBO_ITEM_H = 22;
+static const int K_COMBO_CLOSED_H = 24;
+// paleta extraida dos bmps da EnchantUI (tab_enc_*_out/select.bmp):
+// borda das tabs, fundo de tab inativa, branco (tab ativa) e azul da seta
+static const COLORREF K_BG_CLOSED = RGB(210, 221, 241);
+static const COLORREF K_BG_LIST = RGB(247, 247, 247);
+static const COLORREF K_BG_SEL = RGB(255, 255, 255);
+static const COLORREF K_BORDER = RGB(153, 174, 217);
+static const COLORREF K_ARROW = RGB(123, 133, 158);
+static const COLORREF K_TEXT = RGB(60, 70, 95);
+
+static HBRUSH BrushOf(COLORREF c)
+{
+	static HBRUSH closed = nullptr, list = nullptr, sel = nullptr;
+	if (c == K_BG_CLOSED) {
+		if (!closed) closed = CreateSolidBrush(c);
+		return closed;
+	}
+	if (c == K_BG_LIST) {
+		if (!list) list = CreateSolidBrush(c);
+		return list;
+	}
+	if (!sel) sel = CreateSolidBrush(c);
+	return sel;
+}
+
+static void DrawBorder(HDC hdc, const RECT* rc)
+{
+	HPEN pen = CreatePen(PS_SOLID, 1, K_BORDER);
+	HGDIOBJ open_ = SelectObject(hdc, pen);
+	HGDIOBJ obr = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+	Rectangle(hdc, rc->left, rc->top, rc->right, rc->bottom);
+	SelectObject(hdc, open_);
+	SelectObject(hdc, obr);
+	DeleteObject(pen);
+}
+
+static void DrawArrow(HDC hdc, const RECT* rc)
+{
+	int cx = rc->right - 14;
+	int cy = (rc->top + rc->bottom) / 2 + 1;
+	POINT pts[3] = { {cx - 5, cy - 2}, {cx + 5, cy - 2}, {cx, cy + 3} };
+	HBRUSH b = CreateSolidBrush(K_ARROW);
+	HGDIOBJ op = SelectObject(hdc, GetStockObject(NULL_PEN));
+	HGDIOBJ ob = SelectObject(hdc, b);
+	Polygon(hdc, pts, 3);
+	SelectObject(hdc, op);
+	SelectObject(hdc, ob);
+	DeleteObject(b);
+}
+
+static void DrawComboItem(const DRAWITEMSTRUCT* dis)
+{
+	bool fechado = (dis->itemID == (UINT)-1);
+	COLORREF bg = fechado ? K_BG_CLOSED
+		: (dis->itemState & ODS_SELECTED ? K_BG_SEL : K_BG_LIST);
+	FillRect(dis->hDC, &dis->rcItem, BrushOf(bg));
+
+	wchar_t txt[128];
+	txt[0] = L'\0';
+	if (!fechado)
+		SendMessageW(g_combo, CB_GETLBTEXT, dis->itemID, (LPARAM)txt);
+
+	HFONT of = (HFONT)SelectObject(dis->hDC, g_font);
+	SetBkMode(dis->hDC, TRANSPARENT);
+	SetTextColor(dis->hDC, K_TEXT);
+	if (txt[0]) {
+		RECT tr = dis->rcItem;
+		if (fechado) {
+			// texto centrado, como nas tabs do jogo
+			tr.left += 4;
+			tr.right -= 18;
+			DrawTextW(dis->hDC, txt, -1, &tr,
+				DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
+		}
+		else {
+			tr.left += 8;
+			DrawTextW(dis->hDC, txt, -1, &tr,
+				DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+		}
+	}
+	SelectObject(dis->hDC, of);
+
+	if (fechado) {
+		DrawArrow(dis->hDC, &dis->rcItem);
+		DrawBorder(dis->hDC, &dis->rcItem);
+	}
+}
+
 static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg) {
+	case WM_MEASUREITEM: {
+		MEASUREITEMSTRUCT* mi = (MEASUREITEMSTRUCT*)lParam;
+		if (mi->CtlType == ODT_COMBOBOX)
+			mi->itemHeight = K_COMBO_ITEM_H;
+		return TRUE;
+	}
+	case WM_DRAWITEM: {
+		DRAWITEMSTRUCT* dis = (DRAWITEMSTRUCT*)lParam;
+		if (dis->CtlType == ODT_COMBOBOX) {
+			DrawComboItem(dis);
+			return TRUE;
+		}
+		break;
+	}
+	case WM_CTLCOLORLISTBOX:
+		return (LRESULT)BrushOf(K_BG_LIST);
+	case WM_SETCURSOR:
+		// mantém o cursor do jogo (o DefWindowProc imporia o cursor da classe)
+		return TRUE;
 	case WM_COMMAND:
 		if (HIWORD(wParam) == CBN_SELCHANGE && (HWND)lParam == g_combo) {
 			int sel = (int)SendMessage(g_combo, CB_GETCURSEL, 0, 0);
 			if (sel >= 0 && sel < g_nFilters)
 				InterlockedExchange(&g_pendingFilter, (long)g_filters[sel].code);
 		}
+		else if (HIWORD(wParam) == CBN_DROPDOWN && (HWND)lParam == g_combo) {
+			SubclassList(); // a lista do combo e criada pelo sistema
+		}
 		return 0;
 	case WM_DESTROY:
 		g_combo = nullptr;
 		g_overlay = nullptr;
+		g_comboProcOrig = nullptr;
+		g_listProcOrig = nullptr;
 		return 0;
 	}
 	return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static void CreateOverlay()
+// Screen pos do overlay a partir da rect da janela de enchant
+// (pos = wnd+0x1c/+0x20, size = wnd+0x14/+0x18, em coords client)
+static bool EnchantOverlayPos(void* wnd, POINT* pt)
+{
+	long ww = *(long*)((char*)wnd + 0x14);
+	long wh = *(long*)((char*)wnd + 0x18);
+	long wx = *(long*)((char*)wnd + 0x1c);
+	long wy = *(long*)((char*)wnd + 0x20);
+	if (ww <= 100 || ww > 4096 || wh <= 100 || wh > 4096)
+		return false;
+	// na linha de tabs (wy+23..43), alinhado a direita da janela
+	pt->x = wx + ww - K_COMBO_W - 8;
+	pt->y = wy + 22;
+	return ClientToScreen(g_gameHwnd, pt) != FALSE;
+}
+
+static void CreateOverlay(void* wnd)
 {
 	if (g_overlay) return;
 	WNDCLASSEXW wc = { sizeof(wc) };
 	wc.lpfnWndProc = OverlayProc;
 	wc.hInstance = GetModuleHandleW(nullptr);
 	wc.lpszClassName = L"VibeEnchantFilter";
-	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+	wc.hCursor = nullptr; // mantem o cursor do jogo (WM_SETCURSOR tratado)
 	RegisterClassExW(&wc);
 
-	RECT rc;
-	GetClientRect(g_gameHwnd, &rc);
-	POINT pt = { rc.right * 55 / 100, rc.top + rc.bottom * 22 / 100 };
-	ClientToScreen(g_gameHwnd, &pt);
+	POINT pt;
+	if (!EnchantOverlayPos(wnd, &pt)) {
+		RECT rc;
+		GetClientRect(g_gameHwnd, &rc);
+		pt.x = rc.right - K_COMBO_W - 12;
+		pt.y = rc.top + rc.bottom * 22 / 100;
+		ClientToScreen(g_gameHwnd, &pt);
+	}
 
 	g_overlay = CreateWindowExW(
 		WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
 		L"VibeEnchantFilter", L"", WS_POPUP,
-		pt.x, pt.y, 230, 200,
+		pt.x, pt.y, K_COMBO_W, K_COMBO_CLOSED_H,
 		nullptr, nullptr, wc.hInstance, nullptr);
 	if (!g_overlay) return;
 
+	g_font = CreateFontW(-14, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET,
+		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+		DEFAULT_PITCH, L"Arial");
+	// altura do combo = fechado + 17 itens (define a extensao do dropdown)
 	g_combo = CreateWindowExW(
 		0, L"COMBOBOX", L"",
-		WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-		2, 2, 224, 200,
+		WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED |
+		CBS_HASSTRINGS,
+		0, 0, K_COMBO_W, K_COMBO_CLOSED_H + g_nFilters * K_COMBO_ITEM_H,
 		g_overlay, nullptr, wc.hInstance, nullptr);
-	HFONT font = CreateFontW(-14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
-		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-		DEFAULT_PITCH, L"Segoe UI");
-	SendMessage(g_combo, WM_SETFONT, (WPARAM)font, TRUE);
+	SendMessage(g_combo, WM_SETFONT, (WPARAM)g_font, TRUE);
+	g_comboProcOrig = (WNDPROC)SetWindowLongPtrW(g_combo, GWLP_WNDPROC,
+		(LONG_PTR)KeepCursorProc);
 	for (int i = 0; i < g_nFilters; i++)
 		SendMessageW(g_combo, CB_ADDSTRING, 0, (LPARAM)g_filters[i].name);
 	SendMessage(g_combo, CB_SETCURSEL, 0, 0);
@@ -362,23 +505,28 @@ static void CreateOverlay()
 static void UpdateOverlay()
 {
 	void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-	if (g_applying) {
-		// janela em recriacao: manter o overlay como esta
-	}
-	else if (wnd && !g_tracking) {
+	if (wnd && !g_tracking) {
 		g_tracking = true;
-		CreateOverlay();
+		CreateOverlay(wnd);
 	}
 	else if (!wnd && g_tracking) {
 		g_tracking = false;
 		if (g_overlay) { DestroyWindow(g_overlay); g_overlay = nullptr; g_combo = nullptr; }
 	}
 	if (wnd && g_overlay) {
-		// reposiciona acompanhando a janela do jogo
-		RECT rc;
-		GetClientRect(g_gameHwnd, &rc);
-		POINT pt = { rc.right * 55 / 100, rc.top + rc.bottom * 22 / 100 };
-		ClientToScreen(g_gameHwnd, &pt);
+		// esconde quando o jogo nao esta em primeiro plano (alt-tab)
+		BOOL fg = (GetForegroundWindow() == g_gameHwnd);
+		if (fg != IsWindowVisible(g_overlay))
+			ShowWindow(g_overlay, fg ? SW_SHOWNOACTIVATE : SW_HIDE);
+		// acompanha a janela de enchant
+		POINT pt;
+		if (!EnchantOverlayPos(wnd, &pt)) {
+			RECT rc;
+			GetClientRect(g_gameHwnd, &rc);
+			pt.x = rc.right - K_COMBO_W - 12;
+			pt.y = rc.top + rc.bottom * 22 / 100;
+			ClientToScreen(g_gameHwnd, &pt);
+		}
 		RECT ro;
 		GetWindowRect(g_overlay, &ro);
 		if (ro.left != pt.x || ro.top != pt.y)

@@ -204,3 +204,132 @@ Refs ao TD também caem em BaseClassDescriptors — não confundir.
 - **Riscos/pendências:** semântica exata de a3/a5 do CZ 0xb9c não é 100%
   dedutível estaticamente (validar em runtime antes de forjar pacotes);
   overlay assume jogo em modo janela.
+
+## 7. Ciclo de vida do Setup ao vivo (RE da rodada 2025-12-14)
+
+### 7.1 Por que o Setup ao vivo duplicava a arma — mecanismo encontrado
+
+`0x9c07e0` (Setup) **é** re-executável na janela viva, mas tem DOIS alvos de
+limpeza com sorteios diferentes:
+
+**a) Renderer `[wnd+0xf4]` — limpo pelo próprio Setup.**
+`0x9a70a0(this=[wnd+0xf4])` (chamada em 0x9c08ae, ecx vem de
+`mov ecx, [ebx+0xf4]`):
+
+```asm
+0x009a70aa  lea eax, [ebx + 0xd0]      ; std::list de 0x1c bytes em this+0xd0
+; itera: 0xa24560(this, [node+0x10], 1)  -> destroi o CUIControl de cada no
+; depois libera os nos (0x1c) e reseta a lista (sentinela self-linked)
+```
+
+Ou seja: os **controles** antigos são destruídos e a lista do renderer
+recomeça vazia a cada Setup.
+
+**b) Lista de nós de display do page `[wnd+0xe0]+0xd4` — NÃO limpa.**
+No loop de entrada (0x9c09da–0x9c0a61), para cada item do container:
+
+```asm
+0x009c09da  mov ebx, [ebx + 0xe0]      ; page = [wnd+0xe0]
+0x009c09e0  add ebx, 0xd4              ; &std::list do page
+0x009c09ed  mov eax, [ebx]             ; _Myhead (sentinela)
+0x009c0a47  inc dword ptr [ebx + 4]    ; _Mysize++
+0x009c0a0f  push 0x100 / call 0xdbbc4f ; aloca no de 0x100 bytes
+0x009c0a38  call 0x5b72d0              ; copy-ctor do dado (0xf8) em no+8
+0x009c0a54  ...                        ; encadeia: no+0=prev, no+4=next,
+                                           insere entre sentinela e sentinela->next
+```
+
+O Setup só **insere**; nada no caminho dele remove os nós da rodada anterior.
+Re-Setup ao vivo ⇒ mesmos itens inseridos 2× ⇒ arma duplicada na exibição.
+(Close+recreate funcionava porque o dtor do page libera a lista inteira.)
+
+### 7.2 Layout do page (objeto `[wnd+0xe0]`, 0x138 bytes)
+
+- vtable: **0x10445ac** (setada no dtor base 0x9b2be0; dtor completo
+  `vft[0] = 0x9b41f0`, que chama 0x9b2be0 e depois `free(this, 0x138)`).
+- `+0xd4` = `std::list<no>` (MSVC): `[+0xd4] = _Myhead` (sentinela, nó de
+  0x100 também), `[+0xd8] = _Mysize`. Nó: `+0 prev`, `+4 next`, `+8..0x100`
+  dado de display (0xf8) copiado por **0x5b72d0** (contém 2+ `std::string`,
+  dtors `0x4f08f0` em no+0x34 e no+0x4c).
+- `+0xc8/+0xcc` = `vector<CUITargetItem*>` (controles), `+0xdc` = seleção (-1).
+- `+0xb0` renderer da grade, `+0xb8/+0xc0/+0xd8` dims/índice usados no
+  rebuild (`0x9afd50([page+0xd8]*[page+0xb8]+[page+0xc0], [page+0xb0])`),
+  `+0xe1` flag redraw.
+
+### 7.3 Funções de limpeza prontas no exe
+
+| função | assinatura | efeito |
+|---|---|---|
+| `0x7936c0` | `(list*, sentinela)`cdecl-ish | percorre a cadeia `prev` a partir de `sentinela->prev`, dtor das strings (0x4f08f0 em no+0x34/no+0x4c) e `free(no, 0x100)`; **não toca na sentinela**; deixa `primeiro->prev = 0` |
+| `0x793c80` | `thiscall(list*)` | 0x7936c0 + `free(sentinela, 0x100)` — dtor completo da lista (deixa `[list]` dangling; **não usar** antes de re-Setup) |
+| `0x9b51e0` | `thiscall(page)` | ClearTargetItems: `0xa24560(page, ctrl, 1)` p/ cada ptr em `[page+0xc8..0xcc]`, reseta o vector e `[page+0xdc] = -1` |
+| `0x9a70a0` | `thiscall([wnd+0xf4])` | já chamada pelo Setup (limpa controles do renderer) |
+
+**Clear correto para re-Setup ao vivo:**
+
+```
+page     = [wnd+0xe0]
+list     = page + 0xd4
+sentinela = [list]
+0x7936c0(list, sentinela)            ; libera nos de dados com dtors
+sentinela->next = sentinela          ; [+4]
+sentinela->prev = sentinela          ; [+0]
+[list+4] = 0                         ; _Mysize = 0
+0x9b51e0(page)                       ; (defensivo) destruir controles antigos
+0x9c07e0(wnd, lo_novo, hi_novo)      ; re-Setup na janela VIVA
+```
+
+Janela nunca fecha ⇒ sem `[mgr+0x30]`, sem flag `+0x58`, sem janela zombie,
+sem cursor/overlay. **Este é o mecanismo do "filtro nativo".**
+
+### 7.4 Duplicação também confirmada no container Lua (contexto)
+
+`GetEnchantInfo(in_EnchantNum)` (EnchantList_f.lub) registra TUDO via pontes
+C_*; `C_AddTargetItem` (0x655d70) faz **append sem dedup** no vector do
+container. `LoadAllData` pré-constrói no mgr, no load, o grupo base E as 16
+variantes `filtro*1000000 + grupo` (só para grupos com ≥
+`EnchantFilterMinOrbs` = 12 orbes perfeitos). Filtros 1–6 por palavra-chave
+(`EnchantFilterWords`), 7–16 por classe (`EnchantOrbClasses`). Conclusão: o
+container da variante já existe antes da janela abrir — o filtro nativo é
+só trocar a chave do Setup, sem round-trip no servidor e sem tocar no Lua.
+
+### 7.5 Tabs Common/Upgrade/Reset — como são criadas
+
+- As strings das imagens (`tab_enc_common_out/select.bmp`,
+  `tab_enc_grow_*`, `tab_enc_reset_*`; bloco .rdata 0x1044742–0x1044865)
+  **não têm nenhuma referência imm32 no .text** — são constantes de um chunk
+  Lua compilado **embutido no exe** (região ~0xc05100–0xc43xxx; também
+  embutidos: os nomes das pontes C_*, `OnStartEquip`, `OnStartPrete`,
+  caminhos `EnchantUI\*.bmp`).
+- Logo, as 3 tabs nascem de código Lua embutido via pontes de UI — não há
+  tabela C++ simples para estender.
+- Botões de imagem C++ existentes na janela (Random/Perfect/Confirm), criados
+  em **0x9bae00** (builder de controles; chamado com `this` = dono que guarda
+  filhos em +0x80/+0x84/+0x88):
+  - alloc **0x1c8** (0xdbbc4f) → ctor **0x9b2990** (vft base 0x1042e28; base
+    0x9a6010) → cadeia de vfts intermediários inlined
+    (`[edi] = 0x10439bc` → final `0x1043ab0` ou `0x1043ba4`);
+  - `SetSize(0xa1cb70)` = **0x26 × 0x14** (38×20 — tamanho de tab);
+  - **0x9a6600 = SetButtonImages(this, &disable, &out, &pressed, &sel)**
+    (4× std::string*);
+  - attach no pai: `0xa1b780(pai, btn)`;
+  - handler de clique = **vtable+0x3c** (0x9bb780 na variante 0x1043ab0,
+    0x9bb650 na 0x1043ba4): assinatura `(this, x, y)` ret 8; chama
+    `0x9b5880(this, x, y)` (hit/anim) e depois som/textura via `[this+0x80]`
+    + `0x9adbc0`.
+- **Plano da aba de filtro:** DLL replica essa criação com uma **cópia da
+  vtable 0x1043ba4 com +0x3c substituído** pelo handler que cicla o filtro
+  (chama o clear+Setup da seção 7.3). Bmps próprios
+  `tab_enc_filter_out/select.bmp` em `data\texture\유저인터페이스\EnchantUI\`.
+  Pendências: replicar a init dos campos que os ctors intermediários inlined
+  fazem (ou confirmar que alloc+0x9b2990+vft patch basta) e achar posição
+  exata da linha de tabs.
+
+## 8. Decisão de implementação v2 (nativo, substitui a seção 6)
+
+- **Filtro nativo:** hook WH_GETMESSAGE executa o clear da seção 7.3 +
+  `0x9c07e0` na janela viva. Sem fechar/recriar, sem overlay para a ação.
+- **UI:** aba de filtro criada pela DLL com a classe de botão do jogo
+  (seção 7.5). O overlay Win32/ComboBox da seção 6 fica **desativado**.
+- O `dllmain.cpp` atual ainda contém o overlay; a v2 remove o caminho de
+  close/recreate em 2 fases.
