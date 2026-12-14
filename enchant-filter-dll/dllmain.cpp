@@ -110,6 +110,7 @@ typedef void* (__thiscall* CreateGameWindow_t)(void* root, int id);
 typedef void (__thiscall* CloseGameWindow_t)(void* root, int id);
 typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned long hi);
 typedef void (__thiscall* SetTopWindow_t)(void* root, void* wnd);
+typedef void (__thiscall* DestroyChild_t)(void* parent, void* child, int delFlag);
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
@@ -122,6 +123,11 @@ static CreateGameWindow_t Game_CreateWindow = (CreateGameWindow_t)0x00a39340;
 static CloseGameWindow_t Game_CloseWindow = (CloseGameWindow_t)0x00a2e770;
 static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
 static SetTopWindow_t Game_SetTopWindow = (SetTopWindow_t)0x00a4ba80;
+// destruidor padrao do jogo: 0xa47ab0(root, filho) — desvincula do root,
+// apaga do mapa de ids e roda o destrutor — e remove da arvore do pai.
+// O close 0xa2e770 so esconde/agenda e deixa a janela antiga viva nas
+// listas de render/input (zumbi que rouba os cliques da recriada).
+static DestroyChild_t Game_DestroyChild = (DestroyChild_t)0x00a24560;
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -245,8 +251,9 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				g_phase = 1;
 				g_phaseTick = GetTickCount();
 				g_applying = true;
-				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-				ProxyLog("fechou (fase 1)");
+				Game_DestroyChild((void*)K_UIROOT, wnd, 1);
+				ProxyLog("destruida (fase 1); find apos destruir=%p",
+					Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID));
 			}
 			else {
 				ProxyLog("acao ignorada (wnd=%p origLo=%lu)", wnd, origLo);
