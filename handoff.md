@@ -747,3 +747,53 @@ Arquivos client (fora de repo; restart do client obrigatório):
 - Validação local: simulação Lua (pip lupa) executando os dois lubs com
   mocks dos `C_*`, `tbl` real e `ItemDB_To_ItemID` extraído do GRF
   (pares em `%TEMP%\itemdb_pairs.json`).
+
+## Proxy binkw32: dropdown de filtro + causa raiz do "janela travada" (2026-12-14)
+
+A troca de filtro por pseudo-orbe dentro da janela travava o mouse (só ESC
+fechava). Causa raiz encontrada no client (exe sem ASLR, base 0x400000):
+
+- Rota do mouse: `0xa46380` (UIRoot::ProcessInput) → hit-test `0xa336d0`
+  (thiscall root,x,y), que itera a lista ativa `root+0x17c` do fim pro
+  começo chamando o HitTest virtual de cada janela (`vtable+0xc8` →
+  `0xa23220`). Primeiro gate do HitTest: `vtable+0x24` → IsInputEnabled
+  (`0x9c1cb0`), que retorna `[mgr+0x30]==0` com `mgr=[0x12550d4]`. Se
+  `mgr+0x30 != 0`, HitTest falha antes do rect → janela inteira sem mouse.
+- O fluxo natural de abertura (`0x652a00`: CreateWindow→Setup→
+  `[mgr+0x30]=0`) sempre zera o flag. O fluxo da proxy (fechar/recriar via
+  `0xa2e770` + `0xa39340` + `Setup 0x9c07e0`) não zerava.
+
+Fix na proxy (`enchant-filter-dll/dllmain.cpp`, troca em 2 fases):
+fase 2, após `Setup` + `SetTopWindow (0xa4ba80)`, zerar também
+`[wnd+0x58]` (flag de ativação que SetTopWindow seta) e
+`*(unsigned long*)([0x12550d4]+0x30) = 0`. Confirmado in-game: dropdown
+funciona, troca de categorias OK, janela fecha no X.
+
+Decisões de UI (aprovadas pelo usuário):
+- Dropdown Win32 (overlay GDI, hook WH_GETMESSAGE) é o mecanismo de filtro.
+- Clique na pseudo-orbe de filtro dentro da janela TRAVA de novo (reabre a
+  janela pela rota do servidor e deixa `mgr+0x30` setado). O rAthena agora
+  IGNORA esse clique (`clif.cpp` `enchantwindow_filter_orb` → clique em
+  pseudo-orbe retorna sem ação; commit `c62d615` no rAthena).
+- NPC de teste movido de prontera 158,188 para prontera 150,330
+  (`npc/custom/teste_pedras_visuais.txt`), registrado em
+  `npc/scripts_custom.conf`.
+
+Estado da proxy: diagnósticos de depuração removidos; restam só o fix
+(+0x58 e mgr+0x30) e logs enxutos em `enchant_proxy.log` (no diretório do
+exe). Build: `enchant-filter-dll/compilar.bat` (cl x86; copiar
+`binkw32.dll` para `<pasta-do-client>\` com o jogo FECHADO). Intermediários
+(.obj/.lib/.exp) agora no `.gitignore`.
+
+Endereços-chave (exe, base 0x400000):
+- WndProc do jogo `0xdb8100`; input snapshot `0x5fd760`; dispatch
+  `0xa46380`; hit-test root `0xa336d0`; HitTest janela `0xa23220`
+  (vtable+0xc8); gate IsInputEnabled `0x9c1cb0` (vtable+0x24, lê
+  `[mgr+0x30]`, mgr `[0x12550d4]`).
+- Abertura natural `0x652a00` (weight>=70 e janela aberta → só fecha);
+  CreateWindow `0xa39340`; Setup `0x9c07e0`; fechar `0xa2e770`;
+  SetTopWindow `0xa4ba80`; FindWindow `0xa47b90`; root UI `0x131f4e8`
+  (lista ativa +0x17c, fila de destruição +0x184, top +0x4f0f4).
+- Janela enchant: id `0x2716` (+0x2c); rect pos +0x14/+0x18, size
+  +0x1c/+0x20; luaIndex +0xf8/+0xfc; container +0x100; flag ativação +0x58;
+  vtable `0x1042ab4`.

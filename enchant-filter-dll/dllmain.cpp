@@ -113,13 +113,16 @@ typedef void (__thiscall* SetTopWindow_t)(void* root, void* wnd);
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
-// root+0x4f0f4 = janela ativa/topo usada no roteamento de input; o
-// fechamento (0xa2e770) zera o campo quando a janela fechada e a ativa
-static void* const K_TOPWINDOW = (void*)(K_UIROOT + 0x4f0f4);
+// mgr de enchant: [0x12550d4]. O gate de input da janela (vtable+0x24 ->
+// 0x9c1cb0) exige [mgr+0x30]==0; o fluxo natural (0x652a00) zera esse flag
+// apos o Setup. Sem isso o HitTest falha e a janela fica morta pro mouse.
+static void* const K_ENCHANT_MGR = (void*)0x12550d4;
 
 static FindWindowInRoot_t Game_FindWindow = (FindWindowInRoot_t)0x00a47b90;
 static CreateGameWindow_t Game_CreateWindow = (CreateGameWindow_t)0x00a39340;
 static CloseGameWindow_t Game_CloseWindow = (CloseGameWindow_t)0x00a2e770;
+// Hit-test do root: 0xa336d0 thiscall(root, x, y) -> janela sob o ponto
+// (gate de input: vtable+0x24 -> IsInputEnabled 0x9c1cb0, le [mgr+0x30])
 static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
 static SetTopWindow_t Game_SetTopWindow = (SetTopWindow_t)0x00a4ba80;
 
@@ -203,34 +206,6 @@ static const int g_nFilters = sizeof(g_filters) / sizeof(g_filters[0]);
 // Hook WH_GETMESSAGE: roda na thread do jogo quando ela bombeia mensagens.
 // Executa acao pendente (troca de filtro) no contexto correto.
 // ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Dump de campos da janela (diagnostico diferencial)
-// ---------------------------------------------------------------------------
-static void DumpWnd(const char* tag, void* wnd)
-{
-	if (!wnd) {
-		ProxyLog("%s: wnd nulo", tag);
-		return;
-	}
-	unsigned long* p = (unsigned long*)wnd;
-	char line[1024];
-	int n = wsprintfA(line, "%s:", tag);
-	// offsets 0x04..0x110, so campos nao-zero
-	for (int off = 4; off <= 0x110; off += 4) {
-		unsigned long v = p[off / 4];
-		if (v == 0) continue;
-		int w = wsprintfA(line + n, " +%x=%X", off, v);
-		if (n + w > 980) {
-			ProxyLog("%s", line);
-			n = 0;
-			line[0] = '\0';
-		}
-		n += w;
-	}
-	if (n > 0)
-		ProxyLog("%s", line);
-}
-
 static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 {
 	if (code >= 0) {
@@ -242,11 +217,7 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 			if (lo < 1000000ul && lo != g_origLo) {
 				g_origLo = lo;
 				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
-				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
-				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
-				ProxyLog("captura orig lo=%lu hi=%lu container=%p armas=%d top=%p",
-					lo, g_origHi, (void*)container, nItens, *(void**)K_TOPWINDOW);
-				DumpWnd("natural", wnd);
+				ProxyLog("captura orig lo=%lu hi=%lu", lo, g_origHi);
 			}
 		}
 
@@ -300,16 +271,25 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				wnd = Game_CreateWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 			if (wnd) {
 				Game_SetupEnchantUI(wnd, g_targetLo, g_targetHi);
-				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
-				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
-				ProxyLog("Setup(%lu,%lu) wnd=%p container=%p armas=%d topAntes=%p",
-					g_targetLo, g_targetHi, wnd, (void*)container, nItens, *(void**)K_TOPWINDOW);
 				// restaura a janela recriada como janela ativa (input)
 				Game_SetTopWindow((void*)K_UIROOT, wnd);
-				ProxyLog("topDepois=%p (esperado %p)", *(void**)K_TOPWINDOW, wnd);
-				DumpWnd("recriada", wnd);
-				if (!Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID))
-					ProxyLog("janela sumiu apos Setup (container ausente?)");
+				// SetTopWindow ativa a janela e seta [wnd+0x58]=1 (flag de
+				// ativacao/update pendente, consumido por 0xa1ce10). Na janela
+				// natural esse flag esta 0; zeramos para igualar o estado.
+				*(unsigned long*)((char*)wnd + 0x58) = 0;
+				// Reabilita o input da janela: [mgr+0x30] deve ficar 0, como o
+				// fluxo natural (0x652a00) faz apos o Setup. O gate de input
+				// e IsInputEnabled (0x9c1cb0, vtable+0x24), usado pelo HitTest.
+				// Sem isso o HitTest do root falha e a janela fica morta pro mouse.
+				void* mgr = *(void**)K_ENCHANT_MGR;
+				if (mgr) {
+					*(unsigned long*)((char*)mgr + 0x30) = 0;
+					ProxyLog("filtro aplicado: Setup(%lu,%lu), mgr+0x30=0",
+						g_targetLo, g_targetHi);
+				}
+				else {
+					ProxyLog("mgr nulo — input da janela pode ficar travado");
+				}
 			}
 			else {
 				ProxyLog("falha ao recriar janela");
