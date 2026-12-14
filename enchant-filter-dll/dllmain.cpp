@@ -109,14 +109,19 @@ typedef void* (__thiscall* FindWindowInRoot_t)(void* root, int id);
 typedef void* (__thiscall* CreateGameWindow_t)(void* root, int id);
 typedef void (__thiscall* CloseGameWindow_t)(void* root, int id);
 typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned long hi);
+typedef void (__thiscall* SetTopWindow_t)(void* root, void* wnd);
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
+// root+0x4f0f4 = janela ativa/topo usada no roteamento de input; o
+// fechamento (0xa2e770) zera o campo quando a janela fechada e a ativa
+static void* const K_TOPWINDOW = (void*)(K_UIROOT + 0x4f0f4);
 
 static FindWindowInRoot_t Game_FindWindow = (FindWindowInRoot_t)0x00a47b90;
 static CreateGameWindow_t Game_CreateWindow = (CreateGameWindow_t)0x00a39340;
 static CloseGameWindow_t Game_CloseWindow = (CloseGameWindow_t)0x00a2e770;
 static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
+static SetTopWindow_t Game_SetTopWindow = (SetTopWindow_t)0x00a4ba80;
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -211,8 +216,8 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
 				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
 				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
-				ProxyLog("captura orig lo=%lu hi=%lu container=%p armas=%d",
-					lo, g_origHi, (void*)container, nItens);
+				ProxyLog("captura orig lo=%lu hi=%lu container=%p armas=%d top=%p",
+					lo, g_origHi, (void*)container, nItens, *(void**)K_TOPWINDOW);
 			}
 		}
 
@@ -268,8 +273,11 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				Game_SetupEnchantUI(wnd, g_targetLo, g_targetHi);
 				unsigned long container = *(unsigned long*)((char*)wnd + 0x100);
 				int nItens = (int)(*(char**)((char*)wnd + 0xcc) - *(char**)((char*)wnd + 0xc8)) / 4;
-				ProxyLog("Setup(%lu,%lu) wnd=%p container=%p armas=%d",
-					g_targetLo, g_targetHi, wnd, (void*)container, nItens);
+				ProxyLog("Setup(%lu,%lu) wnd=%p container=%p armas=%d topAntes=%p",
+					g_targetLo, g_targetHi, wnd, (void*)container, nItens, *(void**)K_TOPWINDOW);
+				// restaura a janela recriada como janela ativa (input)
+				Game_SetTopWindow((void*)K_UIROOT, wnd);
+				ProxyLog("topDepois=%p (esperado %p)", *(void**)K_TOPWINDOW, wnd);
 				if (!Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID))
 					ProxyLog("janela sumiu apos Setup (container ausente?)");
 			}
