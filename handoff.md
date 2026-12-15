@@ -880,3 +880,24 @@ fecha e reabre pelo NPC):
 
 Meta 2 (aba nativa na linha de tabs) segue PENDENTE: RE do dispatch de
 clique (vtable+0x3c, thunks 0xa1d200–0xa1d310) na seção 7.5 do doc.
+
+## Repo do server de teste (2026-12-14)
+
+O server de teste tem repositório próprio agora:
+**github.com/EduardoSFragoso/rathena-testserver** (privado), criado a
+partir de um snapshot limpo do clone local `rathena` (que mantém os 18
+commits de desenvolvimento e NÃO recebe push — o upstream segue em
+origin). Um commit inicial com a árvore atual + `subir_servidor.bat` e os
+wrappers `.bat` + overrides `db/import` e `conf/import`.
+
+- **Sanitizado no snapshot:** senha do MariaDB (`conf/import/inter_conf.txt`
+  — nunca commitada, só no disco) e IP Tailscale (`conf/subnet_athena.conf`,
+  `char_conf.txt`, `map_conf.txt`) viraram placeholders `<senha-do-banco>` /
+  `<ip-do-server>`. Preencher após clonar (instruções no `TESTSERVER.md` do
+  repo).
+- **`conf/import/` e `db/import/` foram force-added** (o .gitignore do
+  upstream os ignora) para o clone ser funcional.
+- Fluxo de trabalho: desenvolver no clone local `rathena`; para levar
+  mudanças ao repo remoto, replicar a mudança (ou exportar via
+  `git format-patch` / diff) no clone do `rathena-testserver`.
+- `enchant_debug.log` apagado (lixo de diagnóstico, sem valor).
