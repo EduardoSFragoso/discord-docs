@@ -130,6 +130,12 @@ typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned
 // limpeza da lista de nos de display do page (docs/re-janela-enchant.md 7.3)
 typedef void (__cdecl* EraseListNodes_t)(void* list, void* head);
 typedef void (__thiscall* ClearTargetItems_t)(void* page);
+typedef void (__thiscall* NotifySubPage_t)(void* subpage);
+// ciclo nativo de reabertura (usado quando o estado vivo não basta):
+typedef void* (__thiscall* CreateById_t)(void* root, int id);
+typedef void (__thiscall* CloseById_t)(void* root, int id);
+static CreateById_t Game_CreateWindow = (CreateById_t)0x00a39340;
+static CloseById_t Game_CloseWindow = (CloseById_t)0x00a2e770;
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
@@ -141,6 +147,11 @@ static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
 // 0x9b51e0: destrói os CUITargetItem do vector [page+0xc8..0xcc]
 static EraseListNodes_t Game_EraseListNodes = (EraseListNodes_t)0x007936c0;
 static ClearTargetItems_t Game_ClearTargetItems = (ClearTargetItems_t)0x009b51e0;
+// 0x6517e0: lookup do container por (lo,hi) no map do mgr (lower_bound);
+// se o container existe mas o vetor container+0..+4 está vazio, o Setup
+// retorna cedo SEM reconstruir nada (arma/lista somem, janela fica viva)
+typedef void* (__thiscall* LookupContainer_t)(void* mgr, unsigned long lo, unsigned long hi);
+static LookupContainer_t Game_LookupContainer = (LookupContainer_t)0x006517e0;
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -158,6 +169,12 @@ static bool g_tracking = false;
 // luaIndex sintetico — "Sem filtro" precisa reabrir com o par original.
 static volatile unsigned long g_origLo = 0;
 static volatile unsigned long g_origHi = 0;
+// reabertura em 2 fases (v10): fechar e recriar no MESMO callback do hook
+// trava a UI (a janela morre com mensagem em processamento). Fase 1 fecha;
+// alguns callbacks depois, a fase 2 recria + Setup + libera o gate.
+static volatile long g_recreatePhase = 0; // 0 = nada; 1 = aguardando recriar
+static unsigned long g_rLo = 0, g_rHi = 0;
+static int g_rTicks = 0;
 
 // ---------------------------------------------------------------------------
 // Log de diagnostico (no diretorio do exe do jogo)
@@ -186,6 +203,70 @@ static void ProxyLog(const char* fmt, ...)
 		WriteFile(h, line, n, &written, nullptr);
 		CloseHandle(h);
 	}
+}
+
+// numero de itens do vetor container+0..+4 (begin/end)
+static unsigned long ContainerCount(void* container)
+{
+	if (!container) return 0;
+	unsigned long* v = (unsigned long*)container;
+	if (v[1] < v[0]) return 0;
+	return (v[1] - v[0]) / 4;
+}
+
+// (removido: notify incondicional crashava — usar Game_SyncSubPages)
+
+// dword em container+offset (0 se container nulo)
+static unsigned long Hdr(void* container, unsigned long off)
+{
+	return container ? *(unsigned long*)((char*)container + off) : 0;
+}
+
+// limpa o page e re-executa o Setup na janela viva; loga o estado resultante.
+// modo: 0 = sem clear (duplicacao esperada), 1 = so ClearTargetItems,
+//       2 = so erase da lista, 3 = clear completo
+static void ClearAndSetup(void* wnd, void* page, unsigned long lo, unsigned long hi,
+	const char* tag, int modo)
+{
+	void** listHead = (void**)((char*)page + 0xd4);
+	void* sentinel = *listHead;
+	unsigned long* size = (unsigned long*)((char*)page + 0xd8);
+	if ((modo == 2 || modo == 3) && sentinel && *size > 0) {
+		Game_EraseListNodes(listHead, sentinel);
+		// sentinela self-linked: no+0 = prev, no+4 = next
+		((unsigned long*)sentinel)[0] = (unsigned long)sentinel;
+		((unsigned long*)sentinel)[1] = (unsigned long)sentinel;
+		*size = 0;
+	}
+	if (modo == 1 || modo == 3)
+		Game_ClearTargetItems(page);
+	Game_SetupEnchantUI(wnd, lo, hi);
+	ProxyLog(
+		"setup %s modo=%d par=(%lu,%lu) pos: size=%lu vec=%lu container=%p n=%lu",
+		tag, modo, lo, hi,
+		*(unsigned long*)((char*)page + 0xd8),
+		((*(unsigned long*)((char*)page + 0xcc)
+			- *(unsigned long*)((char*)page + 0xc8)) / 4),
+		*(void**)((char*)wnd + 0x100),
+		ContainerCount(*(void**)((char*)wnd + 0x100)));
+}
+
+// conta nos da registry de scripts em [0x15fa3c0]+0x16f0 (lista circular:
+// [head]=primeiro, no+0 = proximo, ate voltar ao head) e quantos tem flag
+// [+0x64]==1 (criterio do 0xd5a8a0 com flag=1)
+static void LogRegistry(const char* tag)
+{
+	void* L = (void*)0x15fa3c0;
+	void* head = *(void**)((char*)L + 0x16f0);
+	if (!head) { ProxyLog("registry %s: head nulo", tag); return; }
+	unsigned long total = 0, ativos = 0;
+	void* no = *(void**)head;
+	while (no && no != head && total < 10000) {
+		total++;
+		if (*(unsigned char*)((char*)no + 0x64) == 1) ativos++;
+		no = *(void**)no;
+	}
+	ProxyLog("registry %s: total=%lu ativos(flag=1)=%lu", tag, total, ativos);
 }
 
 struct FilterDef { const wchar_t* name; unsigned long code; };
@@ -219,6 +300,33 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 	if (code >= 0) {
 		void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 
+		// fase 2 da reabertura: janela ja fechou, recriar com a variante
+		if (g_recreatePhase == 1) {
+			if (!wnd) {
+				if (++g_rTicks >= 5) {
+					void* nw = Game_CreateWindow((void*)K_UIROOT,
+						K_ENCHANT_WND_ID);
+					if (nw) {
+						Game_SetupEnchantUI(nw, g_rLo, g_rHi);
+						void* mgr2 = *(void**)0x12550d4;
+						if (mgr2)
+							*(unsigned char*)((char*)mgr2 + 0x30) = 0;
+						ProxyLog("filtro v10 fase2 alvo=(%lu,%lu)", g_rLo,
+							g_rHi);
+					}
+					else {
+						ProxyLog("filtro v10 fase2: falha ao recriar");
+					}
+					g_recreatePhase = 0;
+				}
+			}
+			else if (++g_rTicks > 60) {
+				// janela reapareceu por conta propria — aborta
+				g_recreatePhase = 0;
+				ProxyLog("filtro v10: fase2 abortada (janela viva)");
+			}
+		}
+
 		// captura o luaIndex original sempre que a janela esta limpa
 		if (wnd) {
 			unsigned long lo = *(unsigned long*)((char*)wnd + 0xf8);
@@ -227,6 +335,10 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				g_origHi = *(unsigned long*)((char*)wnd + 0xfc);
 				ProxyLog("captura orig lo=%lu hi=%lu", lo, g_origHi);
 			}
+			// NOTA (v12 revertida): manter luaIndex real + container variante
+			// na sub0 deixou o estado inconsistente e o refresh 0x9c03a0
+			// crashou na seleção da arma. O índice sintético segue sendo
+			// enviado; quem normaliza é o SERVIDOR (handler do CZ 0xb9c).
 		}
 
 		if (g_pendingFilter >= 0) {
@@ -249,28 +361,15 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				targetHi = 0;
 			}
 			if (wnd && origLo) {
-				// Filtro nativo: limpa a lista de nos do page e re-executa
-				// o Setup NA JANELA VIVA (docs/re-janela-enchant.md 7.3).
-				void* page = *(void**)((char*)wnd + 0xe0);
-				if (page) {
-					void** listHead = (void**)((char*)page + 0xd4);
-					void* sentinel = *listHead;
-					unsigned long* size = (unsigned long*)((char*)page + 0xd8);
-					if (sentinel && *size > 0) {
-						Game_EraseListNodes(listHead, sentinel);
-						// sentinela self-linked: no+0 = prev, no+4 = next
-						((unsigned long*)sentinel)[0] = (unsigned long)sentinel;
-						((unsigned long*)sentinel)[1] = (unsigned long)sentinel;
-						*size = 0;
-					}
-					Game_ClearTargetItems(page);
-					Game_SetupEnchantUI(wnd, targetLo, targetHi);
-					ProxyLog("filtro nativo ao vivo filtro=%ld alvo=(%lu,%lu)",
-						filtro, targetLo, targetHi);
-				}
-				else {
-					ProxyLog("page nulo — filtro ignorado");
-				}
+				// Filtro nativo v10, fase 1: fecha a janela agora; a fase 2
+				// (callbacks adiante) recria com a variante e libera o gate.
+				g_rLo = targetLo;
+				g_rHi = targetHi;
+				g_rTicks = 0;
+				g_recreatePhase = 1;
+				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+				ProxyLog("filtro v10 fase1 alvo=(%lu,%lu)", targetLo,
+					targetHi);
 			}
 			else {
 				ProxyLog("acao ignorada (wnd=%p origLo=%lu)", wnd, origLo);

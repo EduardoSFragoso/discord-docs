@@ -333,3 +333,166 @@ só trocar a chave do Setup, sem round-trip no servidor e sem tocar no Lua.
   (seção 7.5). O overlay Win32/ComboBox da seção 6 fica **desativado**.
 - O `dllmain.cpp` atual ainda contém o overlay; a v2 remove o caminho de
   close/recreate em 2 fases.
+
+## 9. Diagnóstico do filtro nativo v2 (rodada 2025-12-14, pós-teste)
+
+### 9.1 O que o teste in-game mostrou
+
+Com o clear+Setup da seção 7.3, ao trocar de filtro: arma some, lista vazia,
+janela continua interativa (não trava). Log da proxy:
+
+```
+filtro nativo ao vivo filtro=9 alvo=(9000047,0) pos: size=1 vec=0 container=12F140C8 n=28
+```
+
+- **Todos os 17 containers existem** (base `(47,0)` e variantes
+  `filtro*1000000+47`), todos com **n=28 itens** no vetor `container+0..+4`.
+- Mas o Setup só inseriu **1 nó** (`size=1`) e criou **0 controles** (`vec=0`).
+
+### 9.2 Como o Setup realmente popula a lista (0x9c08c8–0x9c0a8e)
+
+- `container+0/+4` = begin/end de um vetor; o Setup pega **só o elemento 0**
+  (`push [ecx]`) e chama **0xd5a8a0(L=0x15fa3c0, &out, elem0, 1)** — é disso
+  que sai a lista de exibição (`out` = vetor em `[ebp-0x130..0x12c]`).
+- Loop interno itera `out` (não o container!): para cada elemento `edi`:
+  - **0xd9d320(L, edi)**: confere se `edi` é um dos **10 objetos C++
+    registrados no estado Lua** (slots de 0xf8 bytes a partir de
+    `L+0x6b4c-0x9b0`, 2 ponteiros por slot, passo 0xf8, 10 iterações).
+    Se for → **pula o item** (`jne 0x9c0a85`).
+  - Senão, **0xd5aa40(L, &data, edi)** preenche os dados de display (0xf8)
+    em `[ebp-0x108]`, que passam por validações contra o container antes da
+    inserção do nó:
+    - `dword[data+0x60] >= container+0xc` senão descarta (cmp/jae — o fluxo
+      de descarte chama os dtors 0x4f08f0 e vai pro próximo item);
+    - `word[data+0x88] >= container+0x10` senão descarta;
+    - `container+0x14 != 0` → insere; senão insere só se `dword[data+0x98] <= 0`.
+  - Inserção do nó: igual à seção 7.1b (alloc 0x100, copy-ctor 0x5b72d0,
+    encadeia na lista `page+0xd4`).
+- **Headers logados**: base e variante têm `+0xc=0, +0x10=0, +0x14=1`
+  idênticos — as validações não são o que diferencia a variante.
+
+### 9.3 Hipótese corrente
+
+O conteúdo de `out` (vindo da Lua via `0xd5a8a0` com o elemento 0 do
+container) é que muda: para a variante, a Lua devolveu só 1 item (vs. lista
+cheia na base). Elementos do container **não são ponteiros-para-string** —
+dumpar como bytes causou `0xc0000005` no cliente (crash em binkw32.dll,
+eax=0x1c); são inteiros/refs ou objetos registrados. Próximo diagnóstico:
+dump cru (dword) dos elementos base vs. variante + Setup de 2 fases
+(variante → base) para isolar se o clear+Setup funciona com o container base.
+
+## 10. O mecanismo real do refresh (rodada 2025-12-14, v2→v6)
+
+### 10.1 Correção da seção 7 (o clear NÃO era necessário — e era nocivo)
+
+Bisseção com 4 modos de clear (Setup puro / só ClearTargetItems / só erase
+da lista / completo), sempre com o par base:
+
+- **Setup puro na janela viva NÃO duplica a grade de orbes**: ela vive no
+  **renderer** (`renderer+0xc4`, entradas de 0x18 bytes, recarregada por
+  `0x9a70a0` + `0x9a6c70` dentro do próprio Setup). A teoria da duplicação
+  da seção 7.1 vale só para a **lista `page+0xd4`**, que tem 1 nó de ARMA
+  (fresh open = size 1); cada Setup insere +1 nó de arma → uma caixa de arma
+  a mais na coluna da esquerda (confirmado visualmente na v3: 5 seleções =
+  5 caixas).
+- **Os controles (`[page+0xc8..0xcc]`, vec=9) só nascem no OnCreate**
+  (builder 0x9bbb00). `ClearTargetItems` (0x9b51e0) os destrói e NADA os
+  recria → janela vazia. **Nunca usar no re-Setup.**
+- A "lista" `page+0xd4` NÃO é a lista de orbes; é a coluna de caixas de arma.
+
+### 10.2 De onde vem a lista de orbes (caminho do refresh)
+
+`Setup` → `0x9a6c70(renderer, container+0x48)` → `0x7ff3e0` (monta a lista,
+recebe container+0x48 e nome) → entradas em `renderer+0xc4`. O `0xd5a8a0`
+não é lua_getglobal: é busca por NOME numa **lista circular de registry** em
+`[0x15fa3c0]+0x16f0` (nós: string em +0x34/+0x4c, valor +0xc, flag +0x64;
+flag=1 = ativo) — disso sai o nó de arma (`out` → 0xd5aa40 → dados 0xf8).
+`0xd9d320` confere se o ponteiro é um dos 10 objetos registrados no estado
+Lua (slots de 0xf8 em `L+0x6b4c`). Elementos do container (28 em todos,
+base e variantes IDÊNTICOS) NÃO são strings — não desreferenciar (crash).
+
+### 10.3 Por que só a 1ª troca de filtro atualizava
+
+O refresh da lista de orbes com o luaIndex NOVO passa por **`0x9bf510`**
+(único caller: thunk de seleção de arma `0x9bd490`): para cada uma das 3
+sub-páginas `[wnd+0xe8]`, `[wnd+0xec]`, `[wnd+0xf0]`, resolve o item
+(`0x9a55d0([arg1+0xe8])`), valida (`0x9c1580`), copia luaIndex para
+`sub+0xa8/+0xac` e container para `sub+0xa4`, e dispara o notify
+`vtable+0xe4` (que reconstrói a lista com o filtro novo). O Setup sozinho
+NÃO faz isso → 1ª troca funciona (estado inicial coerente), seguintes não.
+
+### 10.4 v5 (notify incondicional) crashou — v6 usa a função nativa
+
+Replicar o notify manualmente (sem os guards `0x9c1580`) crashou no driver
+de GPU. Correto: chamar **`0x9bf510(this=wnd, arg1=wnd, arg2=null)`** após
+o Setup (arg2 não é usado; arg1 só `[arg1+0xe8]`). É o caminho nativo, com
+guards. Fluxo final do filtro nativo:
+
+```
+erase nós de arma de page+0xd4 (0x7936c0 + sentinela self-linked + size=0)
+0x9c07e0(wnd, filtro*1000000+grupo, 0)   — Setup na janela viva
+0x9bf510(wnd, wnd, 0)                    — sincroniza sub-páginas + notify
+```
+
+## 11. Solução final: reabertura em 2 fases + fixes no servidor (rodada 2025-12-14, v7→v13)
+
+### 11.1 Por que o caminho da seção 10.4 foi abandonado
+
+`0x9bf510(wnd,wnd,0)` atualiza as sub-páginas só na 1ª troca; chamado com
+arg1 diferente ou com notify manual (sem os guards `0x9c1580`) crasha
+(EIP=0x927de — sub-página com estado inconsistente). v11 (reescrever
+luaIndex real nas 3 sub-páginas) virou guerra de escrita (a sub Upgrade se
+reescreve a cada mensagem); v12 (só sub0) deixou luaIndex real + container
+variante → crash no refresh 0x9c03a0 ao selecionar arma. **Ambos
+revertidos.** Conclusão: o índice sintético (`filtro*1000000 + grupo`) é
+o estado da janela; quem normaliza é o SERVIDOR.
+
+### 11.2 Fluxo final da proxy (v10/v13, testado in-game)
+
+No hook WH_GETMESSAGE, em 2 fases adiadas (fechar e recriar no MESMO
+callback trava a UI — a janela morre com mensagem em processamento):
+
+```
+fase 1: 0xa2e770(root, 0x2716)               — fecha (close nativo)
+fase 2 (após ~5 callbacks com FindWindow nulo):
+        0xa39340(root, 0x2716)               — recria
+        0x9c07e0(nw, filtro*1000000+grupo, 0)— Setup com a variante
+        byte[mgr+0x30] = 0                   — libera o gate de input
+```
+
+luaIndex real capturado quando `wnd+0xf8 < 1000000` (g_origLo/g_origHi);
+"Sem filtro" reabre com o par original. Resultado: filtro troca quantas
+vezes quiser, arma selecionável sempre, sem Unknown Items, reabertura
+rápida, sem crash.
+
+### 11.3 Causa do freeze no apply era no SERVIDOR (rAthena)
+
+Sintoma: aplicar enchant após trocar o filtro travava a UI (sem
+ZC_RESPONSE_ENCHANT, o gate `[mgr+0x30]` ficava eterno). Diagnóstico com
+instrumentação temporária (`ENCH_DBG_FAIL`) nos 4 handlers do
+`CZ_REQUEST_*_ENCHANT` em `clif.cpp` mostrou `state=0` no apply. Duas
+causas, ambas corrigidas no servidor:
+
+1. **Guards cru**: os 4 handlers comparavam
+   `sd->state.item_enchant_index != p->enchant_group`; com o filtro, o
+   client envia o índice sintético (`7000047`) e o servidor guardou `47`
+   → mismatch → return silencioso. Correção: comparar os dois lados com
+   `% 1000000`.
+2. **CZ_CLOSE_UI_ENCHANT zerava o state**: a reabertura da proxy FECHA a
+   janela; cada fechamento emite `CZ_CLOSE_UI_ENCHANT` e
+   `clif_parse_enchantwindow_close` zerava `item_enchant_index` → no
+   apply, `state=0` → guard falha mesmo normalizado. Correção: não zerar
+   no close (o índice é sobrescrito em `clif_enchantwindow_open` quando a
+   janela reabre; NPC de teste).
+
+Fluxo validado in-game (igual ao client oficial): trocar filtro N vezes →
+selecionar arma + orbe → aplicar → enchant aplica, janela fecha, reabre
+pelo NPC.
+
+### 11.4 Pegadinha de deploy (custou uma rodada de teste)
+
+O `binkw32.dll` em <caminhoabs><pasta-do-client> ficou no build v12 (revertido) por
+4 minutos de diferença entre builds; o log `enchant_proxy.log` (no
+diretório do exe do jogo) mostrou a linha `v12: sub0 luaIndex -> real`,
+que não existe na v13. **Sempre conferir hash do DLL deployado vs build**
+(`md5sum`) antes de testar.

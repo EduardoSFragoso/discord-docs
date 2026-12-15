@@ -847,3 +847,36 @@ em `docs/re-janela-enchant.md` **seção 7** (ler antes de mexer). Resumo:
   `data\texture\유저인터페이스\EnchantUI\`.
 - **Aguardando teste in-game** (uma etapa por mensagem): abrir janela,
   trocar filtro, conferir sem duplicação, sem trava, sem reabrir.
+
+## Proxy binkw32 — FECHADO: filtro nativo funcional (reabertura 2 fases + fix no servidor, 2026-12-14)
+
+A seção acima (dropdown + Setup ao vivo) está **superada** — o Setup ao vivo
+duplicava a arma e o sync de sub-páginas (0x9bf510) só funcionava na 1ª
+troca. Estado final, **validado in-game** (igual ao client oficial: filtro
+troca N vezes, arma selecionável, sem Unknown Items, apply funciona, janela
+fecha e reabre pelo NPC):
+
+- **Proxy (v13, `enchant-filter-dll/dllmain.cpp`):** troca de filtro =
+  fechar (`0xa2e770`) e reabrir (`0xa39340` + Setup `0x9c07e0` com
+  `filtro*1000000+grupo` + zerar `[mgr+0x30]`) em **2 fases adiadas** via
+  hook WH_GETMESSAGE (no mesmo callback trava a UI). Detalhes completos em
+  `docs/re-janela-enchant.md` **seções 10–11** (a seção 7 tem a correção do
+  clear — NUNCA usar ClearTargetItems no re-Setup).
+- **Servidor (rAthena, `src/map/clif.cpp`):** (1) os 4 guards dos handlers
+  de enchant normalizam com `% 1000000` (o client envia o índice sintético
+  `filtro*1000000+grupo`); (2) `clif_parse_enchantwindow_close` NÃO zera
+  `item_enchant_index` (a reabertura emite CZ_CLOSE_UI_ENCHANT e zerava o
+  state antes do apply → UI travada).
+- **v11/v12 foram revertidas** (crash EIP=0x927de — guerra de escrita nas
+  sub-páginas). O índice sintético é o estado da janela; quem normaliza é
+  o servidor.
+- **Pegadinha de deploy:** conferir hash do `binkw32.dll` deployado vs
+  build (`md5sum`) — uma rodada de teste foi perdida com DLL velho; o log
+  `enchant_proxy.log` (no dir do exe do jogo) denuncia a versão.
+- **Compilar map-server:** MSBuild em `src/map/map-server.vcxproj`
+  (Release x64) com `-p:SolutionDir` apontando para a raiz do rAthena
+  (`-t:map-server` na .sln não funciona; sem SolutionDir faltam includes).
+  Fechar o servidor antes (LNK1104 com o exe em uso).
+
+Meta 2 (aba nativa na linha de tabs) segue PENDENTE: RE do dispatch de
+clique (vtable+0x3c, thunks 0xa1d200–0xa1d310) na seção 7.5 do doc.
