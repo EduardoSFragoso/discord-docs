@@ -25,6 +25,7 @@ image base 0x400000, .text 0x401000+0xBC0000). Gerado por
 | Vtables | [`exe_vtables_2025-07-16.md`](../tools/data/exe_vtables_2025-07-16.md) | vtables com mais xrefs (nota: contador satura em 16) |
 | Mensagens | [`exe_strings_2025-07-16.md`](../tools/data/exe_strings_2025-07-16.md) | msgstringtable do client × MSI_* do rAthena, com funções que usam cada id; top strings por xrefs |
 | Borda Windows (IAT) | [`exe_api_2025-07-16.md`](../tools/data/exe_api_2025-07-16.md) | passada 4 (`tools/exe_catalog_pass4.py`): 858 imports de 44 DLLs com xrefs (829 APIs com chamadores), por categoria — arquivo/GRF, janela, input, DX/GDI, rede, memória, sync; 222 thunks `jmp [iat]` resolvidos por scan `E8 rel32` (.text inteiro); strings de GRF e zlib |
+| Efeitos (quadro completo) | [`exe_effects_2025-07-16.md`](../tools/data/exe_effects_2025-07-16.md) | passada 5 (`tools/exe_catalog_pass5.py`): 616 funções que tocam o mundo externo — registro (chaves `Software\Gravity*`, valores `CHECKSAVE`/`BITWISE`/`BINKMODE`/…), arquivos (`data.grf`, `clientinfo.xml`, `DATA.INI`, `savedata\*`, ScreenShot), janelas, DLLs por nome (libcurl, dbghelp, t2embed, SCSKAppLink…), URLs, processo/mutex/shell, recursos do jogo por extensão |
 
 ## Mapa de módulos (heurístico)
 
