@@ -24,6 +24,7 @@ image base 0x400000, .text 0x401000+0xBC0000). Gerado por
 | Módulos | [`exe_modules_2025-07-16.md`](../tools/data/exe_modules_2025-07-16.md) | funções por chunk de 64KB do .text com labels heurísticos |
 | Vtables | [`exe_vtables_2025-07-16.md`](../tools/data/exe_vtables_2025-07-16.md) | vtables com mais xrefs (nota: contador satura em 16) |
 | Mensagens | [`exe_strings_2025-07-16.md`](../tools/data/exe_strings_2025-07-16.md) | msgstringtable do client × MSI_* do rAthena, com funções que usam cada id; top strings por xrefs |
+| Borda Windows (IAT) | [`exe_api_2025-07-16.md`](../tools/data/exe_api_2025-07-16.md) | passada 4 (`tools/exe_catalog_pass4.py`): 858 imports de 44 DLLs com xrefs (829 APIs com chamadores), por categoria — arquivo/GRF, janela, input, DX/GDI, rede, memória, sync; 222 thunks `jmp [iat]` resolvidos por scan `E8 rel32` (.text inteiro); strings de GRF e zlib |
 
 ## Mapa de módulos (heurístico)
 
