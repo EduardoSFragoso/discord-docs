@@ -901,3 +901,51 @@ wrappers `.bat` + overrides `db/import` e `conf/import`.
   mudanças ao repo remoto, replicar a mudança (ou exportar via
   `git format-patch` / diff) no clone do `rathena-testserver`.
 - `enchant_debug.log` apagado (lixo de diagnóstico, sem valor).
+
+## UI de enchant — destrave do X (RE do fechamento, 2026-12-16)
+
+Sintoma: fechar a janela de enchant pelo **X** deixa o client em estado
+"Please finish your current action (NPC dialog, crafting, etc.)" — não anda,
+não clica em NPC. Fechar **pós-encantamento** funciona.
+
+Cadeia de RE (exe 2025-07-16, x86):
+
+- `CZ_CLOSE_UI_ENCHANT` = **0x0ba0** (rAthena `packets_struct.hpp`). O client
+  envia esse pacote **no destrutor** do controller da janela:
+  destrutor 0x9b1cf0 → 0x9be400 → send 0x6517a0 (que seta
+  `[sessão+0x30] = 1`).
+- Objeto-sessão global: **[0x12550d4]** (0x38 bytes, ctor 0x64eda0).
+  O byte **+0x30 é o gate de input** da UI (gate da janela 0x9c1cb0 retorna
+  `+0x30==0`; ver `docs/re-janela-enchant.md` e scratchpad
+  `re-enchant-input.md`).
+- **Quem desbloqueia:** só o caminho do resultado — função 0x653280 (callback
+  registrado, sem callers diretos: ponte Lua) faz Close da janela 0x2716 +
+  `[+0x30] = 0`. As pontes do ZC_RESPONSE (0x652a60..0x652f20, handlers em
+  0x9be9xx–0x9becxx) setam `+0x30 = 1` durante o processamento.
+- A função de abertura (~0x652a20) só desbloqueia no caminho Create (0xa39340)
+  + Setup (0x9c07e0); se a janela já existe, só fecha **sem** desbloquear.
+
+Consequência: no X, `+0x30` fica em 1 e ninguém zera → travado até relogar.
+O server oficial deve responder o `CZ_CLOSE_UI_ENCHANT`; o rAthena não
+respondia nada.
+
+**Fix aplicado no rathena (`clif_parse_enchantwindow_close`, src/map/clif.cpp):**
+responder o close com `PACKET_ZC_RESPONSE_ENCHANT` (msgId
+`MSI_ENCHANT_FAILED`, ITID 0) para disparar o caminho de unlock do client —
+envio manual, sem `clif_enchantwindow_result`, para não zerar
+`item_enchant_index` (ver comentário no código). Mantido também o
+`clif_scriptclose` com **timer de 600ms** (`clif_enchantwindow_close_dialog`)
+para o diálogo fantasma do NPC (o `ZC_CLOSE_DIALOG` imediato e o atrasado ≤600ms
+são engolidos pelo restore; o timer guarda o npc id no `data` e se auto-anula
+se a UI reabrir). **Diagnóstico temporário** (`ShowInfo "[diag]
+CZ_CLOSE_UI_ENCHANT..."`) ainda no handler — remover após validação.
+
+**Fix no NPC de teste (`npc/custom/teste_pedras_visuais.txt`):** todos os 4
+`item_enchant(...)` (casos 2, 6, 7, 8) agora usam `mes` + `close2` antes — o
+diálogo fecha de verdade no clique e a UI abre sem diálogo vivo atrás (o
+client restaura um "diálogo fantasma" quando a UI abre com diálogo ativo).
+
+**Estado:** map-server recompilado com o fix; **teste in-game do destrave
+PENDENTE** (usuário interrompeu pra mover jogos pro G: — ver
+`Downloads\instalar-jogos-em-outro-disco.md`). Se o "Enchant failed" toast
+incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
