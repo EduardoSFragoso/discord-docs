@@ -998,3 +998,36 @@ incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
   `enchant_proxy.log`.
 - Pendência: cruzar timestamps do proxy log × Procmon para identificar
   os pacotes pelo conteúdo (CZ_CLOSE_UI_ENCHANT = 2 bytes).
+
+## Cruzamento Procmon × rAthena (trace2, 2025-12-18 16:44 UTC) — CONFIRMADO
+
+Trace limpo: `<caminhoabs>` (82MB, 160.846
+eventos — filtro aplicado na ordem correta: parar → filtrar → Ctrl+X →
+iniciar). Console do map-server mostrou 3x `[diag] CZ_CLOSE_UI_ENCHANT`.
+
+**Mapa de packets confirmado pelo tamanho:**
+- `Send len=2` = `CZ_CLOSE_UI_ENCHANT` (0x0ba0, sem corpo).
+- `Receive len=10` = `ZC_RESPONSE_ENCHANT` (0x0b9f): int16 type + int32
+  msgId + uint32 ITID = 10 bytes (`packets_struct.hpp:5716`). Resposta do
+  fix em `clif_parse_enchantwindow_close`.
+
+**Sequência observada (2 ciclos capturados):**
+1. 16:44:24.116 `Send len=2` → 16:44:24.116 `Receive len=10` (close 1 +
+   resposta). Depois o client envia len=5+7, len=5, len=3 e em 16:44:27.566
+   o **Disconnect do :5121** (conexão cai — crash/congelamento).
+2. 16:44:37.766 `Send len=2` → `Receive len=10` (close 2 + resposta).
+   Segue com len=5, len=6 (→ Receive 106), len=5; conexão **permanece
+   aberta** até o fim da captura (heartbeats len=6).
+
+**Conclusões:**
+- O client ENVIA o close no X e o rAthena RESPONDE — a resposta de 10
+  bytes CHEGA no client. O travamento não é falta de resposta: é o
+  processamento client-side do `ZC_RESPONSE_ENCHANT` (0x0b9f) — a RE
+  apontou o unlock em 0x653280 nesse caminho; próximo passo de RE: ver por
+  que o handler não alcança esse unlock.
+- Discrepância honesta: console mostrou 3 diags, Procmon capturou 2 pares
+  close+resposta — o 3o close pode ter ocorrido após a captura ser
+  encerrada ou em instância de processo não capturada.
+- `Send len=2` → `Receive len=2` logo após entrar no map (16:44:06.363,
+  16:44:31.377) é outro par de 2 bytes, NÃO enchant (sem resposta de 10) —
+  identidade a definir.
