@@ -955,7 +955,8 @@ incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
 **Quem executa:** o usuário (regra do projeto). **Quem parseia:** a sessão
 (com Python + bib `procmon-parser`, instalada via pip).
 
-1. Procmon (admin) → Filter: `Process Name is <exe>` → Include → OK.
+1. Se a captura estiver rodando, parar (Ctrl+E); aplicar o filtro
+   `Process Name is <exe>` → Include → OK; limpar eventos antigos (Ctrl+X).
 2. Captura: Ctrl+E. Abrir o client, logar, fazer as ações roteirizadas.
 3. Parar: Ctrl+E → File → Save (formato .PML).
 4. Análise: `python tools/procmon_analyze.py <arquivo.pml>` (agrega por
@@ -965,8 +966,10 @@ incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
    Saídas em `tools/data/*.json` (gitignored — contêm dados pessoais).
 
 **Armadilhas conhecidas (procmon-parser 0.4.0, PML v9):**
-- O filtro de processo NÃO restrinjou o arquivo salvo: o trace veio com o
-  sistema inteiro (2,5M eventos, 1,4GB). Filtrar no parse, não no Procmon.
+- O filtro de processo funciona; o trace de 2025-12-18 veio misturado
+  porque o Procmon **já estava gravando antes** do filtro ser aplicado.
+  Ordem correta: parar a captura (Ctrl+E), aplicar o filtro, **limpar os
+  eventos antigos (Ctrl+X)**, só então iniciar a captura (Ctrl+E).
 - Crash do parser em detalhes de alguns eventos de filesystem
   (`extra_detail_io` None) → iterar por `events_offsets` com try/except por
   evento (pula 4 de 2,5M).
