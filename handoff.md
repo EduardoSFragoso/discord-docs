@@ -507,3 +507,10 @@ depende de caminho fixo.
   (prova visual do fix de âncoras) e as pastas de dados (`jobs/`,
   `dead/`, `parts*`, `salvage/`, `meme_src/`, `grf_index/`, `emotes/`,
   `ko_event/`).
+
+## Publicação limpa — estado da UI de enchant
+
+A correção atual separa `state.enchant_ui_open` do luaIndex codificado do
+filtro. O fechamento pela X não mantém o bloqueio de ação, e o índice do
+filtro é preservado até a próxima abertura da UI. Detalhes e validação estão
+em [docs/enchant-ui-state.md](docs/enchant-ui-state.md).
