@@ -43,8 +43,10 @@ image base 0x400000, .text 0x401000+0xBC0000). Gerado por
 
 - UI de enchant: gate de input `+0x30` do objeto-sessão `[0x12550d4]`,
   send do `CZ_CLOSE_UI_ENCHANT` (0x0ba0) no destrutor 0x9b1cf0→0x9be400→
-  0x6517a0, unlock só no caminho do ZC_RESPONSE (0x653280) — ver seção
-  correspondente do `handoff.md`.
+  0x6517a0. **Correção 2026-12-18:** a suposição de "unlock só no caminho do
+  ZC_RESPONSE (0x653280)" estava errada — enviar `ZC_RESPONSE_ENCHANT` no
+  close **causa** o freeze (teste A/B); o handler original upstream (sem
+  response) funciona. Ver seção correspondente do `handoff.md`.
 - **MSI_BUSY** ("Please finish your current action...") = msg **1923**;
   funções que a usam: `0xC86740`, `0xCFCE10` (pontos de checagem do estado
   ocupado — começar por aqui em futuras REs de destrave).

@@ -929,16 +929,15 @@ Consequência: no X, `+0x30` fica em 1 e ninguém zera → travado até relogar.
 O server oficial deve responder o `CZ_CLOSE_UI_ENCHANT`; o rAthena não
 respondia nada.
 
-**Fix aplicado no rathena (`clif_parse_enchantwindow_close`, src/map/clif.cpp):**
-responder o close com `PACKET_ZC_RESPONSE_ENCHANT` (msgId
-`MSI_ENCHANT_FAILED`, ITID 0) para disparar o caminho de unlock do client —
-envio manual, sem `clif_enchantwindow_result`, para não zerar
-`item_enchant_index` (ver comentário no código). Mantido também o
-`clif_scriptclose` com **timer de 600ms** (`clif_enchantwindow_close_dialog`)
-para o diálogo fantasma do NPC (o `ZC_CLOSE_DIALOG` imediato e o atrasado ≤600ms
-são engolidos pelo restore; o timer guarda o npc id no `data` e se auto-anula
-se a UI reabrir). **Diagnóstico temporário** (`ShowInfo "[diag]
-CZ_CLOSE_UI_ENCHANT..."`) ainda no handler — remover após validação.
+**Fix aplicado no rathena — REVERTIDO (2026-12-18):** responder o close com
+`PACKET_ZC_RESPONSE_ENCHANT` **causou o freeze**. Teste A/B com builds reais:
+com o handler modificado (timer + diag + response) travava com FAILED,
+SUCCESS, ITID 0 e ITID válido; com o handler original upstream (commit
+`1c33058`, só `item_enchant_index = 0`, sem enviar response) **não travou**.
+Conclusão: o **envio do `ZC_RESPONSE_ENCHANT` no close é o gatilho do freeze** —
+a hipótese de "falta de unlock sem response" estava errada. Handler revertido
+ao original upstream; timer (`clif_enchantwindow_close_dialog`), diag e response
+removidos do fonte.
 
 **Fix no NPC de teste (`npc/custom/teste_pedras_visuais.txt`):** todos os 4
 `item_enchant(...)` (casos 2, 6, 7, 8) agora usam `mes` + `close2` antes — o
@@ -1096,11 +1095,12 @@ ITID; o handler (vtable 0x9BE910) processa e o unlock acontece via callback
 (0xD0BC00 -> 0x653010: Close 0x2716 + gate=0) ou reabrindo a UI
 (Create+Setup, 0x652A56).
 
-HIPOTESE DO CONGELAMENTO (X): o fix do rAthena responde o close com
-MSI_ENCHANT_FAILED + ITID 0. O client pode ramificar no handler conforme
-msgId/ITID — com FAILED/0 ele pode NAO alcancar o callback de unlock
-(enquanto SUCCESS com ITID valido no server oficial destrava). Ou seja: a
-resposta CHEGA, mas o CONTEÚDO pode ser o problema, nao a ausencia.
+CONCLUSÃO DO CONGELAMENTO (X) — 2026-12-18 (teste A/B com builds reais): a
+hipótese de conteúdo da response estava ERRADA. FAILED, SUCCESS, ITID 0 e
+ITID válido travam todos. O handler ORIGINAL upstream (só zera o índice, sem
+enviar ZC_RESPONSE_ENCHANT) NÃO trava. Causa: o ENVIO da response no close é
+que trava — as mods não commitadas do projeto no handler de close foram a
+causa. Handler revertido ao original upstream.
 
 DISPATCHER 0xC9DF00 (RE em andamento): funcao com frame de 18KB (chkstk
 0x47d8), limpa buffer global de 64KB em 0x15e8198, usa GetTickCount
@@ -1112,7 +1112,8 @@ desincroniza no meio — recursive descent tbm segue para dados em
 0xCAA2D3. RE do dispatcher nao concluida; pular para o teste de msgId eh
 mais direto.
 
-TESTE PROPOSTO (rapido e decisivo): no fix `clif_parse_enchantwindow_close`
-do rAthena, trocar MSI_ENCHANT_FAILED/ITID 0 por MSI_ENCHANT_SUCCESS (com
-ITID plausivel) e testar o X in-game. Se destravar, a causa raiz e o
-conteudo da resposta, nao a ausencia dela.
+RESULTADO DOS TESTES (2026-12-18): os testes de conteúdo da response foram
+executados — SUCCESS com ITID 0 e SUCCESS com ITID válido (último card
+encicado) — e **todos travaram**. O teste decisivo foi o A/B com o handler
+original upstream: **não travou**. Logo a causa não é o conteúdo da response,
+é o fato de enviar a response no close.
