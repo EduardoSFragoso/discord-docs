@@ -491,8 +491,27 @@ pelo NPC.
 
 ### 11.4 Pegadinha de deploy (custou uma rodada de teste)
 
-O `binkw32.dll` em <caminhoabs><pasta-do-client> ficou no build v12 (revertido) por
+O `binkw32.dll` em `<pasta-do-client>` ficou no build v12 (revertido) por
 4 minutos de diferença entre builds; o log `enchant_proxy.log` (no
 diretório do exe do jogo) mostrou a linha `v12: sub0 luaIndex -> real`,
 que não existe na v13. **Sempre conferir hash do DLL deployado vs build**
 (`md5sum`) antes de testar.
+
+## 12. Estado final do servidor — UI aberta separado do filtro
+
+A correção final no rAthena remove a confusão entre o estado de bloqueio da UI
+e o índice usado pelo filtro:
+
+- `state.enchant_ui_open` controla `pc_cant_act2`; abrir, terminar e fechar a
+  UI atualizam esse booleano, e `pc_setpos` também o limpa ao trocar de mapa.
+- `state.item_enchant_index` preserva o luaIndex codificado quando
+  `CZ_CLOSE_UI_ENCHANT` chega. A proxy reabre a UI ao trocar o filtro e a
+  próxima abertura substitui o índice; não há envio de
+  `ZC_RESPONSE_ENCHANT` no handler de close.
+
+O teste in-game validou enchant na arma Glacier, reabrir a UI e fechar pelo X
+sem travamento. A compilação Release x64 do fonte limpo foi verificada. Os
+logs temporários de pacotes não são parte dessa correção.
+
+Pendências da proxy: deixar o filtro com a aparência e a posição solicitadas
+pelo usuário e permitir a troca sem fechar/recriar a UI.

@@ -1117,3 +1117,29 @@ executados — SUCCESS com ITID 0 e SUCCESS com ITID válido (último card
 encicado) — e **todos travaram**. O teste decisivo foi o A/B com o handler
 original upstream: **não travou**. Logo a causa não é o conteúdo da response,
 é o fato de enviar a response no close.
+
+## Estado final validado — separação do estado da UI de enchant
+
+As notas anteriores sobre o freeze do X ficam superadas pela correção atual no
+rAthena. Ela separa dois estados que antes eram usados como sinônimos:
+
+- `state.enchant_ui_open` indica se a UI está aberta e é o estado consultado
+  por `pc_cant_act2`. Fechar a janela pelo X desmarca esse indicador, sem
+  deixar movimento, interação com NPC ou uso de itens bloqueados.
+- `state.item_enchant_index` continua guardando o luaIndex codificado do
+  filtro. `clif_parse_enchantwindow_close` preserva esse índice porque a
+  proxy fecha e reabre a UI ao trocar o filtro; a próxima abertura o
+  sobrescreve. O close não envia `ZC_RESPONSE_ENCHANT`.
+
+`clif_enchantwindow_open`, `clif_enchantwindow_result` e `pc_setpos`
+atualizam o novo indicador. A compilação Release x64 foi verificada e o teste
+in-game validou enchant na arma Glacier, reabrir a UI e fechar pelo X sem
+travamento.
+
+A recusa da box `GrayWolf_7_Ticket` no teste posterior foi causada pela
+montaria equipada, que bloqueia uso de itens e habilidades; não foi um defeito
+na box ou na armadura.
+
+A instrumentação temporária em `enchant_trace.log` não faz parte do commit.
+Permanecem pendentes os ajustes de aparência e posição do filtro e a troca de
+filtro sem recriar a UI de encantamento.
