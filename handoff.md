@@ -1014,7 +1014,8 @@ iniciar). Console do map-server mostrou 3x `[diag] CZ_CLOSE_UI_ENCHANT`.
 **Sequência observada (2 ciclos capturados):**
 1. 16:44:24.116 `Send len=2` → 16:44:24.116 `Receive len=10` (close 1 +
    resposta). Depois o client envia len=5+7, len=5, len=3 e em 16:44:27.566
-   o **Disconnect do :5121** (conexão cai — crash/congelamento).
+   o **Disconnect do :5121** — foi desconexão **manual** do usuário,
+   não crash (correção do usuário).
 2. 16:44:37.766 `Send len=2` → `Receive len=10` (close 2 + resposta).
    Segue com len=5, len=6 (→ Receive 106), len=5; conexão **permanece
    aberta** até o fim da captura (heartbeats len=6).
@@ -1029,5 +1030,5 @@ iniciar). Console do map-server mostrou 3x `[diag] CZ_CLOSE_UI_ENCHANT`.
   close+resposta — o 3o close pode ter ocorrido após a captura ser
   encerrada ou em instância de processo não capturada.
 - `Send len=2` → `Receive len=2` logo após entrar no map (16:44:06.363,
-  16:44:31.377) é outro par de 2 bytes, NÃO enchant (sem resposta de 10) —
-  identidade a definir.
+  16:44:31.377) foi clique acidental do usuário na **Kafra** (correção do
+  usuário) — não é enchant.
