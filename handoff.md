@@ -985,9 +985,11 @@ incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
   `BITWISE=1` a cada login/troca de server; `0x887990` grava
   `NUMACCOUNT`/`NUMSERVER`; `0xD2509E` grava `NeoCash\CASH`.
   Chave: `HKLM\SOFTWARE\WOW6432Node\Gravity Test\Ragnarok` (32-bit).
-- O exe patched grava `enchant_debug.log` na pasta do client com linhas
-  `LOAD OK`/`LOAD START` (instrumentação do patch; writer `0x525CA0`,
-  chain a partir da init `0xDB9060`, thread própria).
+- `enchant_debug.log` na pasta do client com linhas `LOAD OK`/`LOAD START`
+  **NÃO é nativo do client**: é instrumentação do projeto
+  `enchant-filter-dll`, injetada no exe patched. O writer `0x525CA0` (e a
+  chain `0xDB9060` → ... → `0x525CA0`) pertence ao código injetado, não ao
+  client original — a chain mostra o ponto de hook na sequência de init.
 - Rede: login :6900, char :6121, map :5121 (rAthena local); heartbeats
   len=6 a cada ~12s no map; vários `Reconnect` na porta **8888**
   (origem a identificar — não é o rAthena).
