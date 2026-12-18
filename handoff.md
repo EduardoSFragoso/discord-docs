@@ -1054,16 +1054,28 @@ id: `0x9BE910` está no slot `.rdata 0x010439A4`; irmão `0x9BEA00` no slot
    `0xD0BC00` garante sessão e chama `0x653010`, que em `0x65329C` faz
    `Close(UIROOT, 0x2716)` + **`mov byte ptr [esi+0x30], 0` = UNLOCK**.
 
-**ANOMALIA:** `0xD0BC00` (wrapper do unlock) **NÃO TEM NENHUMA REFERÊNCIA
-no exe** — varredura de bytes por todo o arquivo (nenhum dword
-0x00D0BC00) + call graph (0 chamadores). Handler e irmão aparecem em
-vtables; o wrapper de unlock não aparece em lugar nenhum. Ou é código
-morto no exe patched, ou o registro ocorre em runtime de forma que o
-ponteiro não fica no arquivo (e o patch pode ter quebrado isso).
+**CORREÇÃO (apurada com exe original):** o wrapper `0xD0BC00` É chamado —
+em `0xCA9F29`, dentro da função gigante `0xCA1803` (16KB, dispatcher com
+cases que leem um struct global em BSS 0x15e8198-0x15e819f e chamam handlers
+diferentes). A varredura anterior falhou porque (a) o call e relativo (E8
+rel32, nao dword absoluto) e (b) o call graph da passada 1 perdeu a funcao.
+Original e patched sao IDENTICOS nessa cadeia (0 diffs) — o patch nao toca
+nessa area; o maior bloco do patch e 1055 bytes na secao custom `.xdiff`.
+
+**Mapa correto do gate (+0x30 da sessao [0x12550d4]), por escrita de byte
+(encontradas por scan de padrao C6 ModRM 0x30 imm):**
+- TRAVA (=1): ctor da sessao `0x64EE2C`; send-close `0x6517D5`; TODAS as
+  seis pontes A-F `0x652B2C`, `0x652C16`, `0x652D05`, `0x652E03`,
+  `0x652EFD`, `0x652FED`.
+- DESTRAVA (=0): `0x652A56` — funcao `0x652A00` (abrir UI): caminho
+  CreateWindow `0xa39340` + Setup `0x9c07e0` destrava; se a janela ja
+  existe, so fecha sem destravar. E `0x6532AB` — cadeia `0xD0BC00` →
+  `0x653010`: Close(0x2716) + destrava, chamada pelo case `0xCA9F29` do
+  dispatcher `0xCA1803`.
 
 **Pendências da RE:**
-- Verificar no exe ORIGINAL se `0xD0BC00` era registrado (comparar).
-- Identificar globals `0x15fbaa0`/`0x15fba9c` (condição do desvio de erro
-  da ponte A).
-- Mapear como o gate é destravado pelos caminhos do destrutor/fecho de
-  janela, já que a cadeia do callback parece inalcançável.
+- Identificar o que o dispatcher `0xCA1803` faz switch (variavel/estado)
+  e qual caso chega em `0xCA9F29` (unlock) — o congelamento provavelmente
+  e o estado nunca alcancar esse caso.
+- Identificar globals `0x15fbaa0`/`0x15fba9c` (condicao do desvio de erro
+  da ponte A) e o struct global 0x15e8198-0x15e819f do dispatcher.
