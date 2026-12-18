@@ -1032,3 +1032,38 @@ iniciar). Console do map-server mostrou 3x `[diag] CZ_CLOSE_UI_ENCHANT`.
 - `Send len=2` → `Receive len=2` logo após entrar no map (16:44:06.363,
   16:44:31.377) foi clique acidental do usuário na **Kafra** (correção do
   usuário) — não é enchant.
+
+## RE do handler ZC_RESPONSE_ENCHANT (0x0b9f) — cadeia e anomalia
+
+**Despachante:** o handler é método de **vtable** (observer), não lookup por
+id: `0x9BE910` está no slot `.rdata 0x010439A4`; irmão `0x9BEA00` no slot
+`.rdata 0x010438B0` (vizinhos no mesmo region de vtables de classes UI).
+
+**Cadeia:**
+1. Handler `0x9BE910` (size 226): garante sessão `[0x12550d4]` (cria se
+   nula: new(0x38) + ctor `0x64eda0`), lê campos do contexto do pacote
+   (+0x84/+0xa8/+0xac/+0xb0), chama helper `0x9a55d0` e a **ponte A
+   `0x652A60`** (irmão 0x9BEA00 chama ponte B 0x652B50).
+2. Ponte A `0x652A60`: checagem `imul eax,[0x15fbaa0],100; idiv
+   [0x15fba9c]; cmp eax,0x46; jl normal` — quociente >= 70 desvía para
+   registrar pacote 0xefd + chamada UIROOT (pula o caminho normal).
+   Caminho normal: constrói pacote **0x0b9c**, serializa (0xc14d60/
+   0xc14460/0xc14920), guarda na sessão (+0x18/+0x28) e faz
+   **`mov byte ptr [ecx+0x30], 1` = TRAVA o gate**.
+3. **Unlock existe ONLY na cadeia `0xD0BC00` → `0x653010`**: wrapper
+   `0xD0BC00` garante sessão e chama `0x653010`, que em `0x65329C` faz
+   `Close(UIROOT, 0x2716)` + **`mov byte ptr [esi+0x30], 0` = UNLOCK**.
+
+**ANOMALIA:** `0xD0BC00` (wrapper do unlock) **NÃO TEM NENHUMA REFERÊNCIA
+no exe** — varredura de bytes por todo o arquivo (nenhum dword
+0x00D0BC00) + call graph (0 chamadores). Handler e irmão aparecem em
+vtables; o wrapper de unlock não aparece em lugar nenhum. Ou é código
+morto no exe patched, ou o registro ocorre em runtime de forma que o
+ponteiro não fica no arquivo (e o patch pode ter quebrado isso).
+
+**Pendências da RE:**
+- Verificar no exe ORIGINAL se `0xD0BC00` era registrado (comparar).
+- Identificar globals `0x15fbaa0`/`0x15fba9c` (condição do desvio de erro
+  da ponte A).
+- Mapear como o gate é destravado pelos caminhos do destrutor/fecho de
+  janela, já que a cadeia do callback parece inalcançável.
