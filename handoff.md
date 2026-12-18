@@ -949,3 +949,47 @@ client restaura um "diálogo fantasma" quando a UI abre com diálogo ativo).
 PENDENTE** (usuário interrompeu pra mover jogos pro G: — ver
 `Downloads\instalar-jogos-em-outro-disco.md`). Se o "Enchant failed" toast
 incomodar, procurar msgId alternativo ou refinar o caminho de unlock.
+
+## Procmon: workflow de captura + análise (trace de 2025-12-18)
+
+**Quem executa:** o usuário (regra do projeto). **Quem parseia:** a sessão
+(com Python + bib `procmon-parser`, instalada via pip).
+
+1. Procmon (admin) → Filter: `Process Name is <exe>` → Include → OK.
+2. Captura: Ctrl+E. Abrir o client, logar, fazer as ações roteirizadas.
+3. Parar: Ctrl+E → File → Save (formato .PML).
+4. Análise: `python tools/procmon_analyze.py <arquivo.pml>` (agrega por
+   processo/operação/caminho), `python tools/procmon_stacktrace.py` (eventos
+   de escrita/registro/rede com stack resolvido p/ funções do catálogo),
+   `python tools/procmon_network.py` (eventos de rede com Length).
+   Saídas em `tools/data/*.json` (gitignored — contêm dados pessoais).
+
+**Armadilhas conhecidas (procmon-parser 0.4.0, PML v9):**
+- O filtro de processo NÃO restrinjou o arquivo salvo: o trace veio com o
+  sistema inteiro (2,5M eventos, 1,4GB). Filtrar no parse, não no Procmon.
+- Crash do parser em detalhes de alguns eventos de filesystem
+  (`extra_detail_io` None) → iterar por `events_offsets` com try/except por
+  evento (pula 4 de 2,5M).
+- Ops de rede nomeadas `Connect/Send/Receive/Reconnect/Disconnect`
+  (não `TcpConnect` etc.).
+- Payload dos pacotes NÃO é decodificado (só `Length`, timing, connid) →
+  bytes dos pacotes vêm dos logs do proxy, não do Procmon.
+- Stack de eventos de rede vem só com frames de kernel.
+
+**Descobertas do trace (2025-12-18, sessao login+map+enchant):**
+- Registro do client (função → valor): `0xD61500` grava `RagPath`
+  (caminho de instalação); `0x889AB0` grava `ID`, `CHECKSAVE=1`,
+  `BITWISE=1` a cada login/troca de server; `0x887990` grava
+  `NUMACCOUNT`/`NUMSERVER`; `0xD2509E` grava `NeoCash\CASH`.
+  Chave: `HKLM\SOFTWARE\WOW6432Node\Gravity Test\Ragnarok` (32-bit).
+- O exe patched grava `enchant_debug.log` na pasta do client com linhas
+  `LOAD OK`/`LOAD START` (instrumentação do patch; writer `0x525CA0`,
+  chain a partir da init `0xDB9060`, thread própria).
+- Rede: login :6900, char :6121, map :5121 (rAthena local); heartbeats
+  len=6 a cada ~12s no map; vários `Reconnect` na porta **8888**
+  (origem a identificar — não é o rAthena).
+- Candidato ao fluxo de enchant: `Send len=2` → `Receive len=10`
+  (16:32:02 no trace) — a confirmar cruzando com os timestamps dos
+  `enchant_proxy.log`.
+- Pendência: cruzar timestamps do proxy log × Procmon para identificar
+  os pacotes pelo conteúdo (CZ_CLOSE_UI_ENCHANT = 2 bytes).
