@@ -1079,3 +1079,40 @@ nessa area; o maior bloco do patch e 1055 bytes na secao custom `.xdiff`.
   e o estado nunca alcancar esse caso.
 - Identificar globals `0x15fbaa0`/`0x15fba9c` (condicao do desvio de erro
   da ponte A) e o struct global 0x15e8198-0x15e819f do dispatcher.
+
+## Família de packets enchant (passada 2) + teoria do congelamento
+
+Tabela de registro do exe (passada 2):
+- 0x0B9C = CZ_REQUEST_PERFECT_ENCHANT (16 bytes)
+- 0x0B9D = CZ_REQUEST_UPGRADE_ENCHANT (14 bytes)
+- 0x0B9E = CZ_REQUEST_RESET_ENCHANT
+- 0x0B9F = ZC_RESPONSE_ENCHANT (10 = type+msgId+ITID) — chega no Procmon
+- 0x0BA0 = CZ_CLOSE_UI_ENCHANT (2 bytes) — sai no Procmon
+
+Fluxo Correto: o user executa acao de enchant -> a ponte correspondente (A-F)
+constroi o CZ_request (0x0b9c/0x0b9d/...) e TRAVA o gate (=1) enquanto aguarda;
+o server responde ZC_RESPONSE_ENCHANT (0x0b9f) com msgId (SUCCESS/FAILED) +
+ITID; o handler (vtable 0x9BE910) processa e o unlock acontece via callback
+(0xD0BC00 -> 0x653010: Close 0x2716 + gate=0) ou reabrindo a UI
+(Create+Setup, 0x652A56).
+
+HIPOTESE DO CONGELAMENTO (X): o fix do rAthena responde o close com
+MSI_ENCHANT_FAILED + ITID 0. O client pode ramificar no handler conforme
+msgId/ITID — com FAILED/0 ele pode NAO alcancar o callback de unlock
+(enquanto SUCCESS com ITID valido no server oficial destrava). Ou seja: a
+resposta CHEGA, mas o CONTEÚDO pode ser o problema, nao a ausencia.
+
+DISPATCHER 0xC9DF00 (RE em andamento): funcao com frame de 18KB (chkstk
+0x47d8), limpa buffer global de 64KB em 0x15e8198, usa GetTickCount
+(IAT 0xfc17b0) com magic division (0x95217cb1, shr 0x15) — parece loop de
+update/pump de packets. Ha `cmp [ebp-0x46f4], 0x06666666; je 0xCAA2D3` e uma
+jump table em ~0xCAA2E3 com entradas para 0xC9E1DD (tail para o qual os
+cases de 0xCA9Exx saltam), 0xC9E499, 0xCA0ED9, 0xC9E4E1... A linear sweep
+desincroniza no meio — recursive descent tbm segue para dados em
+0xCAA2D3. RE do dispatcher nao concluida; pular para o teste de msgId eh
+mais direto.
+
+TESTE PROPOSTO (rapido e decisivo): no fix `clif_parse_enchantwindow_close`
+do rAthena, trocar MSI_ENCHANT_FAILED/ITID 0 por MSI_ENCHANT_SUCCESS (com
+ITID plausivel) e testar o X in-game. Se destravar, a causa raiz e o
+conteudo da resposta, nao a ausencia dela.
