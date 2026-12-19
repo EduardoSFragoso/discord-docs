@@ -1144,6 +1144,41 @@ A instrumentação temporária em `enchant_trace.log` não faz parte do commit.
 Permanecem pendentes os ajustes de aparência e posição do filtro e a troca de
 filtro sem recriar a UI de encantamento.
 
+## Combo nativo experimental na proxy (pendente de validação)
+
+- Decisão do usuário: combo nativo `CUIComboBox<CUIComboItem, std::string>` com
+  os 17 filtros; o overlay Win32 foi desativado no fonte experimental.
+- O baseline validado da proxy v13 (reabertura em duas fases + normalização no
+  servidor) foi preservado; os detalhes do combo estão na seção 13 de
+  `docs/re-janela-enchant.md`.
+- `enchant-filter-dll/dllmain.cpp` está modificado experimentalmente e a DLL
+  experimental foi compilada, mas ainda não foi deployed nem testada in-game.
+  Não commitar binários, backups ou artefatos temporários.
+
+## Plano de aba nativa recomendado pelo RE (pendente)
+
+- O subagente `native_embed_plan` recomendou uma aba nativa real na strip
+  principal `[wnd+0xe4]`, usando o ciclo de vida e o clique nativos; a troca do
+  filtro deve continuar no mecanismo v13 de duas fases.
+- O WIP v14–v21 não é baseline segura; a tentativa de combo da seção 13 do RE
+  continua experimental e a lista nativa fica como segundo incremento.
+- Todos os endereços, o contrato validador/observer/`btn+0x198`, os riscos e o
+  RE mínimo estão listados na seção 14 de `docs/re-janela-enchant.md`.
+- A análise foi estática e somente leitura; nenhuma validação em runtime foi
+  feita pelo subagente.
+
+## Regra de atualização dos docs de RE
+
+A cada passo de RE, implementação ou teste relacionado ao exe/UI de enchant,
+atualizar os docs afetados:
+
+- `docs/re-exe-catalog.md` e as views correspondentes em `tools/data/`;
+- `docs/re-janela-enchant.md`;
+- este `handoff.md`.
+
+Registrar fatos estáticos, validações em runtime e pendências separadamente.
+Não marcar um achado como validado sem evidência de teste.
+
 ## Publicação limpa — estado da UI de enchant
 
 A correção atual separa `state.enchant_ui_open` do luaIndex codificado do

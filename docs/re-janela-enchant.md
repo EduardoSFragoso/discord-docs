@@ -515,3 +515,187 @@ logs temporários de pacotes não são parte dessa correção.
 
 Pendências da proxy: deixar o filtro com a aparência e a posição solicitadas
 pelo usuário e permitir a troca sem fechar/recriar a UI.
+
+## 13. Combo nativo experimental (tentativa anterior, não validada in-game)
+
+Decisão do usuário: usar um `CUIComboBox<CUIComboItem, std::string>` nativo,
+com os 17 filtros, mantendo aparência e cursor dos controles do jogo. O overlay
+Win32 está desativado (`return;` no início de `UpdateOverlay`). O fluxo validado
+da seção 11 (fechar/recriar em duas fases + normalização no servidor) permanece
+no fonte como baseline; o caminho do combo é experimental.
+
+### 13.1 Classe e criação
+
+- Combo: `CUIComboBox<CUIComboItem, std::string>`, vft **0x1045bd4**, objeto de
+  **0xf0** bytes.
+- `Create(w,h,tipo)` = **0x9d4450**; chamada real `Create(0xa2,0x10,5)` em
+  **0x9dd25c**.
+- Layout do combo: `+0x80` CUIComboItem, `+0x84` botão, `+0x88` botão de imagem
+  criado por `SetButton`, `+0x8c` lista.
+- Lista: `CUIListBoxEx<CUIComboItem,std::string>`, vft **0x1046164**.
+- `SetButton` = **0x9e4a10** (ret 0x18); ainda não é usado na implementação
+  atual.
+
+### 13.2 Lista, nós e strings
+
+- Dados da lista em `list+0xd4`: sentinela self-linked; nós de **0x20 bytes**,
+  `+0` próximo, `+4` anterior, `+8` `std::string`; último nó tem próximo nulo.
+  Os links precisam ser confirmados em runtime.
+- `std::string` MSVC x86: união de 0x10 bytes em `+0`, tamanho em `+0x10` e
+  capacidade em `+0x14`; construtor de C-string = **0x4e5330**.
+- alloc = **0xdbbc4f**; `BaseCtor` = **0xa1b190**; `SetPos` = **0xa245c0**;
+  `SetSize` = **0xa1cb70**; `Attach` = **0xa1b780**.
+
+### 13.3 Callbacks e seleção
+
+- Callbacks `std::function`: combo `+0xa0/+0xc8`, lista `+0xe8/+0x110`;
+  manager em `+0x24`.
+- Functor **0x104657c** copia a string selecionada para o item via
+  `0x9ed090` → `0x9ae0d0`; o capture pode ser nulo nesse caminho.
+- Rebuild = **0x9e2510**; bind/scroll = **0x9e3c70(list,pos)**.
+- A seleção foi implementada por polling de `list+0xdc` no hook
+  `WH_GETMESSAGE`, sem callback customizado. É preciso confirmar que esse campo
+  realmente muda na seleção.
+
+### 13.4 Estado da implementação e pendências
+
+- `EnsureNativeCombo` aloca/inicializa o combo, popula as 17 strings, anexa à
+  janela e posiciona em tentativa em `(468,18)`.
+- `PollNativeCombo` marca `g_pendingFilter` quando o índice muda.
+- A DLL experimental foi compilada, mas ainda não foi deployed nem testada
+  in-game.
+- Validar em runtime: assinaturas/inicialização do combo, links da lista,
+  functor `0x104657c`, posição `(468,18)` e mudança de `list+0xdc` na seleção.
+- Conferir `enchant_proxy.log` (`combo nativo`, `selecao`) e ausência de
+  crash/duplicação antes de considerar o caminho aprovado.
+
+## 14. Plano da aba nativa — relatório do subagente `native_embed_plan`
+
+> Análise estática somente leitura: o subagente não editou arquivos, não
+> executou o jogo e não fez commits. Os endereços abaixo são do exe específico e
+> ainda precisam de validação em runtime. A recomendação é priorizar uma aba
+> nativa como primeiro incremento; a tentativa de combo da seção 13 não é uma
+> baseline segura.
+
+### 14.1 Recomendação
+
+- Criar uma aba nativa de verdade na strip principal **`[wnd+0xe4]`**, usando o
+  construtor, a vtable e o caminho de clique do próprio jogo.
+- A ação do filtro deve continuar no mecanismo **v13 validado: fechar/recriar em
+  duas fases adiadas**.
+- Não recomendar: clone de `CUITabButton` com `memcpy`; cópia/patch de vtable;
+  hook global de renderer ou input; reintroduzir `Setup` ao vivo ou chamadas a
+  `0x9bf510`.
+- `dllmain.cpp.wip.bak` é útil como referência de RE, mas **não é uma baseline
+  segura**: as versões v14–v21 contêm detours, clones e probes que apresentam
+  crashes e risco de double-free.
+
+### 14.2 Achados estáticos relatados
+
+- `CUIEnchantUI` tem vtable `0x1042ab4`; `OnCreate` está em **`vft+0x3c` =
+  `0x9b0380`**.
+- Esse builder cria um objeto de `0xd8` bytes com construtor `0x9b28f0`,
+  armazena em **`[wnd+0xe4]`**, configura tamanho `0xe1 × 0x16` e anexa três
+  `CUITabButton`.
+- Os botões são alocados com `0x1c8` bytes, construtor `0x9b2990` e vtable real
+  `0x1042e28`.
+- O clique nativo segue aproximadamente:
+
+  `CUITabButton::OnClick` (`vft+0x64` = `0x9ae860`)
+  → `SelectButton` (`0x9ae190`, `this=strip`, argumento=botão).
+
+- `SelectButton` consulta:
+  - validador em `[strip+0xd4]`, via `vft+8`;
+  - observer em `[strip+0xac]`, via `vft+8`;
+  - a página associada ao botão em **`[btn+0x198]`**.
+- Portanto, `[wnd+0xe4]` é evidência forte de ser a strip principal. O WIP foi
+  para `[wnd+0xec]`/`[builder+0x88]`, relacionada ao subpage `CUIUpgrade`; não
+  deve ser usado como strip principal.
+- A nota antiga da seção 7.5 sobre clique em `vft+0x3c` não corresponde ao
+  `CUITabButton` base dessas tabs.
+
+### 14.3 Contrato de seleção a resolver antes de criar o botão
+
+Mapear estaticamente:
+
+1. quais objetos são instalados em `[strip+0xd4]` e `[strip+0xac]`;
+2. se o validador aceita um botão novo;
+3. se o observer exige `[btn+0x198]` válido;
+4. se é possível manter a página atual ou se será necessário interceptar o
+   observer.
+
+Não deixar `[btn+0x198]` nulo por suposição: o observer pode dereferenciá-lo ou
+trocar indevidamente de página.
+
+### 14.4 Criação no builder principal
+
+- O ponto candidato é o `CUIEnchantUI::OnCreate` (`0x9b0380`), **não** o builder
+  `0x9bae00` usado pelo WIP para `CUIUpgrade`.
+- A criação deve replicar o caminho nativo:
+  - alloc nativo de `0x1c8`;
+  - construtor `0x9b2990`;
+  - vtable real `0x1042e28`;
+  - inicialização de texto/imagens pelos mesmos helpers nativos, como `0x9a6600`;
+  - anexar com `0xa1b780(strip, btn)`.
+- Se for necessário interceptar a construção, usar um wrapper estreito com
+  trampoline e preservar `thiscall`/`ret 8`. Se não for possível garantir o ciclo
+  de vida, adiar a aba em vez de fazer polling e clones.
+
+### 14.5 Uso do clique nativo e troca adiada do filtro
+
+- O ideal é que o botão novo passe pelo validador e pelo observer nativos. Se
+  interceptação for inevitável, preferir um hook estreito em `0x9ae190` ou no
+  observer da strip, tratando somente o botão próprio e passando os demais
+  intactos.
+- Hooks globais em renderer/input (`0xa336d0`/`0xa46380`) só adicionam hit-test,
+  foco, coordenadas, z-order e riscos de lifetime sem resolver a propriedade dos
+  objetos nativos.
+- Ao seleccionar a aba/filtro:
+  - registrar o filtro pendente;
+  - retornar do callback nativo;
+  - executar a sequência v13 em duas fases via `WH_GETMESSAGE`;
+  - recriar a UI e reanexar a aba na nova strip;
+  - invalidar ponteiros da strip, botão e página antigos.
+- Não destruir a janela dentro do observer/clique nativo; isso pode liberar
+  objetos que ainda estão na pilha de chamada.
+
+### 14.6 Lista nativa — segundo incremento
+
+- A lista nativa deve ser um **segundo incremento**, não o primeiro.
+- `CUIDropDownBox` está documentada como inadequada: não há `AddItem`,
+  `SetSelection` ou callback de seleção pronto; é apenas infraestrutura de
+  popup.
+- `CUIListBoxEx` existe no RTTI para enchant, mas construtor, criação, popup,
+  seleção e destruição ainda não foram mapeados.
+- Se a lista for obrigatória, o RE adicional deve cobrir um exemplo funcional
+  completo: `construtor → Create/attach → AddNewItem → callback de seleção →
+  Show → Destroy`.
+- Preferencialmente, reutilizar um exemplo nativo existente e embutir a lista na
+  UI; não criar um HWND próprio. Se a UX aceitar, a primeira versão da aba pode
+  apenas ciclar filtros.
+
+### 14.7 Riscos principais
+
+- validador rejeitando o botão novo;
+- observer trocando de página ou dereferenciando `[btn+0x198]` inválido;
+- ponteiros antigos após fechar/recriar a UI;
+- double-free por clones ou campos compartilhados;
+- convenção `thiscall`, `ret 4`/`ret 8` ou allocator incorretos;
+- reentrância ao recriar a UI dentro do callback;
+- índices sintéticos de `luaIndex` sem a normalização já feita no servidor;
+- endereços válidos apenas para o build específico do exe e DLL deployada
+  desatualizada.
+
+### 14.8 Menor conjunto de RE necessário
+
+Para a **aba nativa**, apenas:
+
+1. contrato de validador/observer/`btn+0x198`;
+2. ciclo de vida de `CUIEnchantUI`, `CUITab` e `CUITabButton`, incluindo
+   ownership e recriação.
+
+Para a **lista nativa**, acrescentar somente:
+
+3. um exemplo funcional completo de lista/popup nativo.
+
+Não é necessário RE de renderer/input nem do refresh ao vivo para esse plano.
