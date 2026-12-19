@@ -1143,3 +1143,10 @@ na box ou na armadura.
 A instrumentação temporária em `enchant_trace.log` não faz parte do commit.
 Permanecem pendentes os ajustes de aparência e posição do filtro e a troca de
 filtro sem recriar a UI de encantamento.
+
+## Publicação limpa — estado da UI de enchant
+
+A correção atual separa `state.enchant_ui_open` do luaIndex codificado do
+filtro. O fechamento pela X não mantém o bloqueio de ação, e o índice do
+filtro é preservado até a próxima abertura da UI. Detalhes e validação estão
+em [docs/enchant-ui-state.md](docs/enchant-ui-state.md).
