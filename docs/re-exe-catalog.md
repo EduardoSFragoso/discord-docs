@@ -50,6 +50,35 @@ image base 0x400000, .text 0x401000+0xBC0000). Gerado por
 - **MSI_BUSY** ("Please finish your current action...") = msg **1923**;
   funções que a usam: `0xC86740`, `0xCFCE10` (pontos de checagem do estado
   ocupado — começar por aqui em futuras REs de destrave).
+- Combo experimental de enchant: a build `89b1ff...` exibiu os 17 filtros, mas
+  um teste causou `0xc0000005` em `0x004e5353` (`eax=edx=0xf5ffffff`). A build
+  `415cdd...` foi validada runtime com todos os filtros funcionando e sem crash,
+  mas reabria a UI. A candidata `6cc25a...` passou no caso de encantamento
+  perfeito (grupo 47): UI não reabriu, filtro mudou e não houve crash. Na
+  Graywolf com opção aleatória (grupo 1), a lista aleatória foi filtrada, mas
+  o teste intermediário revelou falsos-positivos em Status/Ataque. A versão
+  atual corrige a fronteira de palavra e usa IDs oficiais dos itens de enchant;
+  a comparação offline igualou os conjuntos testados à referência. O filtro é
+  local e não restringe o sorteio do servidor. Status, Ataque e Defesa foram
+  validados in-game com o overlap mantido; Pistoleiro, Size/Race/Element e as
+  demais abas/grupos foram validados depois, conforme a consolidação abaixo.
+  Detalhes em
+  [`re-janela-enchant.md`](re-janela-enchant.md#15-re-estático-para-eliminar-a-reabertura-2026-12-19).
+- No slot 2 perfeito da Graywolf, o mapa do Pistoleiro (15) foi corrigido no
+  Lua: `Wolf_Orb_Skill_24` ficou no Mago e `Wolf_Orb_Skill_53` sem classe.
+- No filtro Ataque, Reflection Reject e orbes de classe/`_Skill_` foram
+  excluídos; Reflection Reject passa a aparecer em Defesa. A patch está no
+  Lua com backup `EnchantList_f.lub.bak_pre_attack_class_fix_20261219_173928`;
+  validação offline passou; Ataque/Defesa validados em runtime pelo usuário.
+- Dropdown em inglês deployado com MD5 `e31849d76574d585dc6d41d3a90f8d00`;
+  rótulos e códigos 0–16 preservados. Backup da DLL anterior:
+  `binkw32.dll.bak_pre_english_filter_20261219_174227`. Rótulos em inglês
+  validados em runtime pelo usuário.
+- Size/Race/Element foi corrigido no Lua; skills e dano mágico genérico foram
+  excluídos sem remover orbes reais de raça. Offline passou; runtime validado pelo usuário.
+  Backup: `EnchantList_f.lub.bak_pre_size_race_fix_20261219_174923`.
+- Validação runtime consolidada (usuário): itens 1–4 funcionaram in-game.
+  Classes/Karnos ausentes no servidor ficam fora dos filtros por enquanto.
 
 ## Pendências conhecidas
 

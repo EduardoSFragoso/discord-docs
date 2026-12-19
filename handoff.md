@@ -690,8 +690,10 @@ contra o TEXTO EXIBIDO do orbe (identifiedDisplayName +
 identifiedDescriptionName do global `tbl` do iteminfo, resolvido via
 `ItemDB_To_ItemID[AegisName]`), porque os AegisNames
 ("Glacier_F_Orb_98") não revelam o efeito. Sem iteminfo/id, cai pro
-AegisName e mantém o orbe visível. A lista aleatória (EnchantRateTbl)
-fica SEM filtrar de propósito.
+AegisName e mantém o orbe visível. A decisão original era deixar a lista
+aleatória (EnchantRateTbl) SEM filtrar; o teste Graywolf posterior mostrou que
+isso não atende ao requisito atual, que agora também inclui a lista aleatória
+(ver seção 16 de `docs/re-janela-enchant.md`).
 
 Categorias (`EnchantFilterWords`): 1 Status (str/agi/vit/int/dex/luk/
 crt/pow/sta/wis/spl); 2 Ataque (atk/matk/critical/hit/damage/physical/
@@ -1151,12 +1153,230 @@ filtro sem recriar a UI de encantamento.
 - O baseline validado da proxy v13 (reabertura em duas fases + normalização no
   servidor) foi preservado; os detalhes do combo estão na seção 13 de
   `docs/re-janela-enchant.md`.
-- `enchant-filter-dll/dllmain.cpp` está modificado experimentalmente e a DLL
-  experimental foi compilada, mas ainda não foi deployed nem testada in-game.
-  Não commitar binários, backups ou artefatos temporários.
+- `enchant-filter-dll/dllmain.cpp` está modificado experimentalmente. As builds
+  `e3451c...`, `60ea33...`, `89b1ff...` e `415cdd...` foram deployadas; a build
+  `89b1ff...` revelou filtros parciais e um crash, e a `415cdd...` funcionou para
+  todos os filtros sem crash. O fonte atual corresponde à `415cdd...`. Não
+  commitar binários, backups ou artefatos temporários.
+
+### Primeiro teste do combo experimental
+
+- O log confirmou carga da DLL e três criações de combo com `sel=-1`, mas sem
+  renderização. Depois de corrigir a inicialização e o `SetPos` (`0xa23450`),
+  o combo apareceu com ícone, mas a lista permaneceu vazia. O preenchimento
+  manual incrementava `list+0xd8`, mas bypassava a insertion nativa e terminava
+  a cadeia com próximo nulo. A build de diagnóstico MD5
+  `c2881036175945a1ae6fe628bba4c68e` mostrou `count=17`, `dims=162,16`,
+  `vec=2`, mas só “Sem filtro”. A build MD5 `1e7adc860ebd833133802e23f38ece0c`
+  percorreu a cadeia dos nós; deployment/teste pendentes. Detalhes na seção
+  13.5 do RE.
+- RE estático novo: `0x9ebf70` é `CUIComboBox<CUIComboItem,std::string>::AddItem`;
+  recebe `this=combo`, `const std::string*` e flag de update. Os nós corretos
+  têm 0x20 bytes e o último nó aponta para a sentinela. A fonte experimental foi
+  alterada para chamar essa API com strings temporárias. Build MD5
+  `e3451c73c0f0f693b0ddb68945f06ac0` deployada com cliente fechado e hash
+  verificado; backup `binkw32.dll.bak_pre_additem_20261218_235713`. O teste
+  ainda mostrou só “Sem filtro”; o log confirmou `count=17` e a cadeia correta,
+  mas `vec=2` e seleção inicial `0` disparou reabertura.
+- A fonte foi alterada para criar o `CUIGroupSkin` nativo (`0x9ea0d0` +
+  `0x9dcfd0(owner,0,0)`), preservar seus callbacks e desanexar o combo do owner
+  antes de anexá-lo à enchant. A seleção inicial automática agora é ignorada
+  uma vez. O log ganhou `cb134` e texto dos controles visíveis. Build MD5
+  `60ea33d62f09b57f2baf04c95d103dd1` deployada com cliente fechado e hash
+  verificado; backup `binkw32.dll.bak_pre_groupowner_20261219_082345`. A lista
+  ainda mostrava só “Sem filtro” com `vec=2`; a fonte passou a usar
+  `0x9e3570(list,w,17*itemHeight)` e o log passou a ler os ponteiros reais do
+  vetor e o texto do filho. Build MD5 `89b1ff31889c6448b37775cfc8a99891`
+  deployada com hash verificado; backup
+  `binkw32.dll.bak_pre_listsetsize_20261219_083450`. No teste runtime os 17
+  filtros apareceram (`count=17`, `vec=18`); alguns funcionaram, alguns
+  mantiveram o filtro anterior e uma seleção causou crash. Callbacks e ciclo
+  de vida do owner continuam como pendências da seção 13 do RE.
+
+### Crash e validação estática recente
+
+- Build deployada `89b1ff31889c6448b37775cfc8a99891`: crash `0xc0000005`, EIP
+  `0x004e5353`, `eax=edx=0xf5ffffff`. O frame lê `byte ptr [eax]` no construtor
+  de `std::string`; a chamada vem de `0xa9f030` e da routine iniciada em
+  `0x7ea710`, na família `CBmpObjWnd`/`C3DCooRendering` (RTTI das vtables
+  `0x1025408`/`0x10255b8`), não em `CUIGroupSkin`. O report não identifica
+  sozinho o filtro nem prova que o lambda1 seja a causa.
+- `ClearStdFunction(combo+0xa0)` e `g_nativeComboSerial` foram compilados na
+  candidata `415cdd...` e deployados. O layout de
+  `ClearStdFunction` foi confirmado estaticamente no cleanup nativo
+  (`stdfunc+0x24`, `vft+0x10`, `freeIt = functor != stdfunc`); `DetachChild`
+  também foi confirmado contra `BaseCtor`/`Attach` (sentinela em `+0x50`,
+  contador em `+0x54`, nós de `0xC`, filho em `+8`, parent em `+0x10`).
+- A DLL local antiga não deployada tem MD5 `1216f6795483a3e352aa33a2a14ac7a2`;
+  a build anterior era `89b1ff31889c6448b37775cfc8a99891`. A candidata compilada
+  para arquivo temporário tem MD5 `415cdd524ebcc3a05368ca1ed354c003`, PE x86 e
+  as mesmas 73 exportações da build anterior. Com autorização do usuário e
+  cliente confirmado fechado, foi feito backup
+  `binkw32.dll.bak_pre_clearlambda_20261219_085209` (MD5 anterior verificado) e a
+  candidata foi deployada.
+- Resultado runtime da build `415cdd...`: **todos os filtros funcionaram e não
+  houve crash**. A UI reabriu na troca porque `GameMsgHook` ainda executa
+  `Game_CloseWindow` e recria a janela na fase 2. A funcionalidade de filtro está
+  validada; eliminar a reabertura continua pendente e não deve ser feito por um
+  `Setup` ao vivo sem resolver as duplicações/crashes já documentados.
+- **Baseline de rollback:** `binkw32.dll.bak_baseline_415cdd_20261219_085900`,
+  com o mesmo MD5 `415cdd524ebcc3a05368ca1ed354c003` da DLL funcional. O usuário
+  autorizou iniciar RE para eliminar a reabertura, mantendo esta baseline para
+  rollback. O trabalho atual é somente estático; não deployar experimental sem
+  nova autorização e cliente fechado.
+- RE estático independente (Setup e subpáginas) convergiu: erase da lista +
+  `Setup` remove a duplicação, mas não propaga o grupo às subpáginas;
+  `ClearTargetItems` não tem chamador nativo e não deve ser usado ao vivo.
+  O callback nativo exige um `CUITargetItem` válido (`+0xe8 → CUIGameItem`);
+  `0x9bf510(wnd,wnd,0)` lê o objeto errado e altera `wnd+0x58`. As abas reais são
+  `CUINormal`, `CUIUpgrade` e `CUIReset`; só o caminho de `CUIReset` tem cadeia
+  completa dirigida pelo container encontrada. Erase puro + `Setup` preserva o
+  vector e a seleção; uma candidata de sync usa o `CUITargetItem` selecionado com
+  `+0xe8 != 0` como `arg1`.
+- A build experimental MD5 `6cc25a8ec637282838009886a825701d` foi deployada com
+  autorização após backup `binkw32.dll.bak_pre_live_candidate_20261219_095005`.
+  **Resultado runtime no encantamento perfeito (grupo 47):** a UI não reabriu, o
+  filtro mudou e não houve crash ou travamento de input. O rollback
+  `binkw32.dll.bak_baseline_415cdd_20261219_085900` continua intacto.
+- **Graywolf com opção aleatória (grupo 1):** o filtro não mudou a lista. O log
+  mostra `orig lo=1` e as chamadas `7000001`, `1000001` e `1`, sem crash nos
+  trechos inspecionados. No Lua, somente `PerfectECTbl` é filtrado;
+  `EnchantRateTbl` é enviado inteiro para `C_SetEnchant`. A decisão anterior de
+  deixar a lista aleatória sem filtrar precisa ser revista para atender ao novo
+  requisito, sem alterar o resultado aleatório do servidor. Detalhes na seção 16
+  de `docs/re-janela-enchant.md`.
+- Revisão estática independente: `CheckFile` valida soma `100000` antes de
+  `LoadAllData`; a correção deve ser não destrutiva e criada apenas na chamada
+  `C_SetEnchant`. A bridge é `0x6569f0` → nativa `0x653400`, sem comparação de
+  soma no corpo inspecionado. O request aleatório `0x0B9B` não leva a tabela nem
+  o orbe: o filtro muda o modelo local, mas não restringe o sorteio do servidor.
+  Simulação offline com os lubs reais reduziu as 114 entradas aleatórias do
+  grupo 1 para 30 (Status), 0 (Ataque), 10 (Defesa), 1 (Cast/Delay), 0 (HP/SP)
+  e 6 (Espadachim), sem alterar os casos perfeitos do grupo 47; runtime ainda
+  não validado. Decisão do usuário: filtro somente na lista da UI, sem mudar o
+  sorteio ou o banco do servidor.
+- Alteração autorizada e aplicada no cliente: `EnchantList_f.lub` agora cria
+  `filteredRateTbl` local para `C_SetEnchant`, sem mutar a tabela original.
+  Backup `EnchantList_f.lub.bak_pre_random_filter_20261219_101618` (MD5
+  `d45c0b3a9a498d218a6f2d8e36eda79b`); novo MD5
+  `0416f26dd0f5c81749a2071e10279916`. Não foi recompilada nem deployada DLL.
+  A comparação offline contra o backup passou para grupos base, listas
+  perfeitas e contagens aleatórias; `CheckFile` global falhou igualmente nos
+  dois no ambiente com mocks, então o load e o filtro ainda precisam ser
+  validados in-game.
+- Runtime após a alteração: Status/atributo e Defesa funcionaram na Graywolf;
+  Ataque esvaziou a lista aleatória. A simulação offline já previra Ataque=0;
+  investigar o casamento de `Wolf_Orb_Ran/War/Mag` etc. com
+  `EnchantFilterWords[2]`, preservando Status/Defesa.
+- Foi aplicada instrumentação temporária no Lua para registrar, no filtro
+  Ataque, `id`, `type(tbl)`, `type(ItemDB_To_ItemID)` e existência de `info`
+  dos orbes Graywolf. Backup da versão anterior:
+  `EnchantList_f.lub.bak_pre_item_debug_20261219_102507` (MD5
+  `0416f26dd0f5c81749a2071e10279916`); diagnóstico MD5
+  `603eab039dceb01ede26b79ba5486c04`. Teste runtime pendente.
+- Log confirmou causa raiz: durante `LoadAllData`, `tbl`,
+  `ItemDB_To_ItemID` e `id` estavam `nil`; o fallback AegisName não reconhece
+  Ataque (`Ran/War/Mag`). Foi aplicada `EnsureFilterData` no início de
+  `LoadAllData` (somente client), carregando `SystemEN/iteminfo.lua` e
+  `LuaFiles514/Lua Files/ItemDBNameTbl.lub` via `pcall` se necessário.
+  Backup `EnchantList_f.lub.bak_pre_loadfix_20261219_102719` (MD5
+  `603eab039dceb01ede26b79ba5486c04`); nova MD5
+  `7b27d02c141ad855a730867a33ca73b3`. Simulação com dados reais passou;
+  `dofile` no cliente ainda está pendente de validação.
+- O `dofile` de `ItemDBNameTbl.lub` falhou no cliente. A candidata atual usa
+  `ItemDBNameTbl` se existir ou reconstrói nome→ID do `tbl` carregado, com
+  menor ID em duplicidades. Backup
+  `EnchantList_f.lub.bak_pre_reverse_map_20261219_103200` (MD5
+  `7b27d02c141ad855a730867a33ca73b3`); nova MD5
+  `3a468058218b6bc17878cbc0e2233e2f`. Offline: Ataque=89, sem itens extras;
+  `Skill_52/53/54` ficam de fora por nomes de recurso inconsistentes no
+  `itemInfo` solto. Runtime pendente.
+- Runtime intermediário mostrou falsos-positivos em Status/Ataque. Causas:
+  `EnchantFilterHasWord` usava `"%%a"` (busca por substring) e o fallback
+  reverso escolhia IDs errados em duplicidades. Correção atual: a fronteira
+  passou a usar `"%a"`; 2.365 IDs oficiais de todos os itens de enchant em
+  `EnchantFilterIdOverrides`, e fallback reverso somente para nomes únicos.
+  Backups: `EnchantList_f.lub.bak_pre_official_wolf_20261219_103756` (MD5
+  `3a468058218b6bc17878cbc0e2233e2f`) e
+  `EnchantList_f.lub.bak_pre_all_enchant_ids_20261219_103846` (MD5
+  `1906ca98b123153d01760bfcf8310d57`). MD5 antes da patch de Ataque/classe
+  `eec1eda29452990c4e09035f8585b782`. Offline, todos os conjuntos testados
+  igualam a referência oficial; runtime pendente.
+- Runtime atual: Status correto e Ataque com overlap legitimado pelas
+  descrições no +11 (`Str_2/3` dano físico, `Dex_2/3` dano à distância,
+  `Int_2/3` dano mágico, `Luk_2/3` crítico e `Agi_2/3` HIT). A regra atual de
+  qualquer palavra-chave inclui essas orbes em Attack e Status.
+  **Decisão do usuário: manter o overlap**, sem prioridade de Status nem
+  categorias exclusivas.
+- Validação runtime adicional: **Defesa está correta**. Status, Ataque e
+  Defesa foram validados in-game com o overlap mantido; Pistoleiro,
+  Size/Race/Element e as demais abas/grupos foram validados depois, conforme a
+  consolidação abaixo.
+- Cast/Delay não foi confirmado como falha: o primeiro slot tinha uma pedra
+  compatível e o enchant seguinte, com o mesmo filtro, já mostrava outras.
+- Issue de encoding do item **310510** (`Wolf_Orb_Mag_3`) — correção pontual
+  aplicada e validada em runtime: os dois campos de nome em
+  `SystemEN/LuaFiles514/itemInfo.lua` tinham o nome coreano CP949 (`마도사`).
+  Foram substituídos por `Wolf Orb(Mage) Lv 3`, em ASCII, como nos orbes 310504
+  e 310507. Não houve conversão do arquivo misto inteiro. Backup
+  `itemInfo.lua.bak_pre_mage_name_20261219_175913` (MD5
+  `cbc2184b387f223367cafaea8aec350a`); MD5 atual
+  `c0a5bb8ca8146634005716a8c601d47b`. A comparação byte a byte confirmou que
+  somente os dois nomes mudaram. Validação in-game confirmada pelo usuário após restart.
+- Filtro de classe (Graywolf slot 2 perfeito): o Pistoleiro (15) incluía
+  `Wolf_Orb_Skill_24` (310539, Diamond Grave → Sorcerer/linha 11) e
+  `Wolf_Orb_Skill_53` (314275, Gust Hail → Karnos/`JT_KARNOS`, sem filtro
+  7–16). As entradas 43/44/45 são GS/RL e permanecem em 15. Correção aplicada no Lua: 24 → `{ 11 }`; 53 sem classe. Backup:
+  `EnchantList_f.lub.bak_pre_attack_class_fix_20261219_173928` (MD5
+  `eec1eda29452990c4e09035f8585b782`); MD5 antes do filtro Size/Race/Element `96bf844cd00e2469800301e84974ea5b`.
+- Ataque: a patch exclui orbes de classe/`_Skill_`, `damage taken` e
+  `increases damage of`; Defesa ganhou `reflected`/`damage taken`. Reflection
+  Reject sai de Ataque e entra em Defesa; overlap de status preservado.
+  Offline `CheckFile`/`LoadAllData` passaram no atual e no backup. Runtime
+  confirmado pelo usuário: Ataque/Defesa corretos.
+- Dropdown em inglês: os rótulos de `g_nativeNames`/`g_filters` foram
+  traduzidos, sem mudar os códigos 0–16. DLL deployada MD5
+  `e31849d76574d585dc6d41d3a90f8d00`; backup `binkw32.dll.bak_pre_english_filter_20261219_174227`.
+  Comparação normalizada do `.text` sem diferenças de instruções e 73
+  exportações idênticas. Validação runtime confirmada pelo usuário: rótulos
+  em inglês.
+- Filtro Size/Race/Element: skills e dano mágico genérico foram excluídos,
+  preservando `Bless_*`, `Above`, `M_F` e `P_F`. Backup
+  `EnchantList_f.lub.bak_pre_size_race_fix_20261219_174923`; MD5 atual
+  `57177bb2dbe8cdf852f280a1e8057617`. Offline passou; runtime validado pelo usuário.
+- Validação runtime consolidada (usuário): Pistoleiro, demais abas/grupos,
+  Cast/Delay, aparência/posição e troca sem reabrir foram confirmados como
+  funcionando. Item 310510 teve os dois nomes alterados para
+  `Wolf Orb(Mage) Lv 3`; nome validado in-game pelo usuário após restart.
+  Classes/Karnos ausentes no servidor permanecem fora dos filtros
+  até estarem disponíveis para validação.
+- Revisão de langtype (somente leitura): `data/clientinfo.xml` está com
+  `langtype 12` e `servicetype korea`; as cópias `service_brazil` existem e
+  são idênticas às `service_korea` por MD5. O handoff anterior já registra
+  resíduos cosméticos de fonte/HUD como aceitos. Nenhum arquivo foi alterado;
+  o alinhamento de letras/números fica como revisão separada.
+- Revisão do EULA (somente leitura): o exe atual tem MD5
+  `dbb122e53c81ac865fafd0fefafad5e8`, correspondente ao comportamento oficial
+  registrado no handoff; a seção EULA está pausada. Backup `.bak_preEULA` tem
+  MD5 `38b1063e5591c7f1c47324bb555fc1e3`. As tentativas experimentais do
+  scratchpad não são o estado atual; nenhum patch foi aplicado.
+
+### Limitação estrutural do combo experimental
+
+- A vtable `0x1047104` é `CUIGroupSkin`; o `OnCreate` (`0x9dcfd0`) cria o combo
+  e configura callbacks com capture desse owner. O combo não é genérico para a
+  janela de enchant, então o caminho experimental não deve ser corrigido por
+  patches isolados. Decisão do usuário: continuar no combo; o próximo RE deve
+  mapear o embedding em `CUIGroupSkin` antes de novas builds. O baseline v13
+  continua preservado. Fallback aprovado: se esse RE não permitir um embedding
+  funcional, seguir a aba nativa da seção 14 do RE.
 
 ## Plano de aba nativa recomendado pelo RE (pendente)
 
+- **Ponto futuro solicitado pelo usuário:** depois de resolver a lista, a
+  seleção e os demais problemas do combo/proxy, integrar o filtro como parte
+  nativa da UI, com aparência e comportamento nativos. Não priorizar essa
+  integração antes dessas correções.
 - O subagente `native_embed_plan` recomendou uma aba nativa real na strip
   principal `[wnd+0xe4]`, usando o ciclo de vida e o clique nativos; a troca do
   filtro deve continuar no mecanismo v13 de duas fases.
@@ -1185,3 +1405,17 @@ A correção atual separa `state.enchant_ui_open` do luaIndex codificado do
 filtro. O fechamento pela X não mantém o bloqueio de ação, e o índice do
 filtro é preservado até a próxima abertura da UI. Detalhes e validação estão
 em [docs/enchant-ui-state.md](docs/enchant-ui-state.md).
+
+## Organização local de limpeza e backups (2026-12-19)
+
+- `<pasta-rathena>\backup_sakray` é local, sem commit ou push, e concentra
+  artefatos validados e de rollback. O executável validado do map-server foi
+  preservado lá; `build-test` e logs/backups experimentais foram removidos.
+- Cópias validadas preservadas: DLL `e31849d76574d585dc6d41d3a90f8d00`,
+  `EnchantList_f.lub` `57177bb2dbe8cdf852f280a1e8057617`, `itemInfo.lua`
+  `c0a5bb8ca8146634005716a8c601d47b` e map-server `28a4556ba12dc51a80cd856a15715eb6`.
+- O backup pré-EULA foi restaurado com MD5 `38b1063e5591c7f1c47324bb555fc1e3`.
+  A baseline da DLL `415cdd524ebcc3a05368ca1ed354c003` não foi recuperada;
+  usar a DLL validada acima como rollback atual.
+- `rathena-testserver/arquivos_sakray` reserva artefatos específicos do jogo;
+  o NPC principal é replicado no caminho normal `npc/custom` do fork.

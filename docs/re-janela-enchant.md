@@ -243,7 +243,10 @@ O Setup só **insere**; nada no caminho dele remove os nós da rodada anterior.
 Re-Setup ao vivo ⇒ mesmos itens inseridos 2× ⇒ arma duplicada na exibição.
 (Close+recreate funcionava porque o dtor do page libera a lista inteira.)
 
-### 7.2 Layout do page (objeto `[wnd+0xe0]`, 0x138 bytes)
+### 7.2 Layout do listbox `[wnd+0xe0]` (0x138 bytes)
+
+O objeto é `CUIListBoxEx<CUITargetItem,ITEM_INFO>` (vft `0x10445ac`), não um
+`CUIEnchantPage`; o nome “page” abaixo refere-se a esse listbox.
 
 - vtable: **0x10445ac** (setada no dtor base 0x9b2be0; dtor completo
   `vft[0] = 0x9b41f0`, que chama 0x9b2be0 e depois `free(this, 0x138)`).
@@ -275,7 +278,7 @@ sentinela = [list]
 sentinela->next = sentinela          ; [+4]
 sentinela->prev = sentinela          ; [+0]
 [list+4] = 0                         ; _Mysize = 0
-0x9b51e0(page)                       ; (defensivo) destruir controles antigos
+; NÃO chamar 0x9b51e0(page): destrói controles que só o OnCreate recria
 0x9c07e0(wnd, lo_novo, hi_novo)      ; re-Setup na janela VIVA
 ```
 
@@ -351,9 +354,12 @@ filtro nativo ao vivo filtro=9 alvo=(9000047,0) pos: size=1 vec=0 container=12F1
 
 ### 9.2 Como o Setup realmente popula a lista (0x9c08c8–0x9c0a8e)
 
-- `container+0/+4` = begin/end de um vetor; o Setup pega **só o elemento 0**
-  (`push [ecx]`) e chama **0xd5a8a0(L=0x15fa3c0, &out, elem0, 1)** — é disso
-  que sai a lista de exibição (`out` = vetor em `[ebp-0x130..0x12c]`).
+- `container+0/+4` = begin/end de um vetor; o Setup **itera todos os elementos**
+  (`0x9c08c8` lê begin/end e o laço avança em `0x9c0a85`) e chama
+  **0xd5a8a0(L=0x15fa3c0, &out, elem, 1)** para cada um — é disso que sai a
+  lista de exibição (`out` = vetor em `[ebp-0x130..0x12c]`). A afirmação anterior
+  de que só o elemento 0 era lido estava errada; o filtro do registry pode ainda
+  reduzir `out` a menos elementos.
 - Loop interno itera `out` (não o container!): para cada elemento `edi`:
   - **0xd9d320(L, edi)**: confere se `edi` é um dos **10 objetos C++
     registrados no estado Lua** (slots de 0xf8 bytes a partir de
@@ -414,24 +420,26 @@ base e variantes IDÊNTICOS) NÃO são strings — não desreferenciar (crash).
 ### 10.3 Por que só a 1ª troca de filtro atualizava
 
 O refresh da lista de orbes com o luaIndex NOVO passa por **`0x9bf510`**
-(único caller: thunk de seleção de arma `0x9bd490`): para cada uma das 3
-sub-páginas `[wnd+0xe8]`, `[wnd+0xec]`, `[wnd+0xf0]`, resolve o item
-(`0x9a55d0([arg1+0xe8])`), valida (`0x9c1580`), copia luaIndex para
+(único caller direto: thunk de seleção de arma `0x9bd490`): para cada uma das 3
+sub-páginas `[wnd+0xe8]`, `[wnd+0xec]`, `[wnd+0xf0]`, obtém o endereço
+embutido em `+0x90` (`0x9a55d0` é apenas `lea eax,[ecx+0x90]; ret`, não um
+resolvedor de item), valida (`0x9c1580`), copia luaIndex para
 `sub+0xa8/+0xac` e container para `sub+0xa4`, e dispara o notify
 `vtable+0xe4` (que reconstrói a lista com o filtro novo). O Setup sozinho
 NÃO faz isso → 1ª troca funciona (estado inicial coerente), seguintes não.
 
-### 10.4 v5 (notify incondicional) crashou — v6 usa a função nativa
+### 10.4 Tentativas v5/v6 de sync ao vivo — revertidas
 
 Replicar o notify manualmente (sem os guards `0x9c1580`) crashou no driver
-de GPU. Correto: chamar **`0x9bf510(this=wnd, arg1=wnd, arg2=null)`** após
-o Setup (arg2 não é usado; arg1 só `[arg1+0xe8]`). É o caminho nativo, com
-guards. Fluxo final do filtro nativo:
+de GPU. A chamada direta **`0x9bf510(this=wnd, arg1=wnd, arg2=null)`** também
+foi tentada após o Setup, mas o RE posterior mostrou que seu contrato de
+`arg1` diverge do thunk nativo e que o epílogo altera `wnd+0x58`. Portanto o
+fluxo abaixo é **histórico e não é uma baseline segura**:
 
 ```
 erase nós de arma de page+0xd4 (0x7936c0 + sentinela self-linked + size=0)
 0x9c07e0(wnd, filtro*1000000+grupo, 0)   — Setup na janela viva
-0x9bf510(wnd, wnd, 0)                    — sincroniza sub-páginas + notify
+0x9bf510(wnd, wnd, 0)                    — tentativa revertida de sync
 ```
 
 ## 11. Solução final: reabertura em 2 fases + fixes no servidor (rodada 2025-12-14, v7→v13)
@@ -539,35 +547,187 @@ no fonte como baseline; o caminho do combo é experimental.
 ### 13.2 Lista, nós e strings
 
 - Dados da lista em `list+0xd4`: sentinela self-linked; nós de **0x20 bytes**,
-  `+0` próximo, `+4` anterior, `+8` `std::string`; último nó tem próximo nulo.
-  Os links precisam ser confirmados em runtime.
+  `+0` próximo, `+4` anterior, `+8` `std::string`. Na insertion nativa o último
+  nó aponta para a sentinela em `+0` (não para nulo); sentinela `+0` = primeiro
+  e `+4` = último. A insertion do combo é **0x9ebf70(combo, const std::string*,
+  update)**; a insertion da lista é **0x9ec3c0(list, const std::string*, update)**.
+  As variantes de `0x2c`/`0x24` pertencem às listas `RenderResolutionInfo` e
+  `RenderSystemInfo`, respectivamente; não devem ser usadas neste combo.
 - `std::string` MSVC x86: união de 0x10 bytes em `+0`, tamanho em `+0x10` e
-  capacidade em `+0x14`; construtor de C-string = **0x4e5330**.
-- alloc = **0xdbbc4f**; `BaseCtor` = **0xa1b190**; `SetPos` = **0xa245c0**;
-  `SetSize` = **0xa1cb70**; `Attach` = **0xa1b780**.
+  capacidade em `+0x14`; construtor de C-string = **0x4e5330**, destrutor =
+  **0x4f08f0**. O `AddItem` copia a string; o temporário pode ser destruído
+  imediatamente depois da chamada.
+- `0x9e2510` é o **Rebuild** do tipo atual: recria os controles visíveis de
+  `CUIComboItem` conforme a altura da lista e o vetor `list+0xc8..0xcc`; não é
+  a API de insertion de dados. O wrapper **0x9e3570(list,w,h)** faz `SetSize`
+  + Rebuild + update do scroll. A altura inicial de 16 pixels produz apenas
+  `vec=2`; a fonte passou a chamar `0x9e3570` com `17 * list+0xb8` para criar
+  todas as linhas visíveis. Isso é uma correção estática ainda pendente de
+  validação no dropdown.
+- alloc = **0xdbbc4f**; `BaseCtor` = **0xa1b190**; `Attach` = **0xa1b780**.
+- Geometria confirmada por desmontagem/vtable: `0xa245c0` e `0xa1cb70` gravam
+  `+0x14/+0x18` (tamanho); `0xa23450` grava `+0x1c/+0x20` (posição). A
+  implementação anterior usava o endereço de tamanho como se fosse posição.
 
 ### 13.3 Callbacks e seleção
 
 - Callbacks `std::function`: combo `+0xa0/+0xc8`, lista `+0xe8/+0x110`;
   manager em `+0x24`.
-- Functor **0x104657c** copia a string selecionada para o item via
-  `0x9ed090` → `0x9ae0d0`; o capture pode ser nulo nesse caminho.
-- Rebuild = **0x9e2510**; bind/scroll = **0x9e3c70(list,pos)**.
+- No `Create` nativo, `list+0xe8` recebe o functor **0x10469c0** com capture do
+  combo. No `CUIGroupSkin::OnCreate`, `combo+0xa0` recebe o lambda **0x1046560**
+  com capture do owner; `combo+0xc8` recebe o lambda **0x104657c** com capture do
+  owner; `list+0x110` recebe uma cópia desse lambda2. O lambda1 lê a seleção via
+  `owner+0x84 → combo+0x8c → list+0xdc`; o lambda2 repassa o texto via
+  `0x9ed090` → `0x9ae0d0` e não usa o capture em seu corpo.
+- A build deployada `89b1ff...` preservava os callbacks nativos, inclusive o
+  lambda1 em `combo+0xa0`. A build `415cdd...` desativa esse lambda com
+  `ClearStdFunction`; lambda2 e o callback da lista são preservados. O teste
+  runtime da `415cdd...` funcionou para todos os filtros, sem crash (seção 13.5.2).
+- Rebuild = **0x9e2510**; bind/scroll = **0x9e3c70(list,pos)**. O scroll só binds
+  o texto das linhas visíveis quando `list+0x134` é não nulo.
 - A seleção foi implementada por polling de `list+0xdc` no hook
-  `WH_GETMESSAGE`, sem callback customizado. É preciso confirmar que esse campo
-  realmente muda na seleção.
+  `WH_GETMESSAGE`, sem callback customizado. É preciso confirmar em runtime que
+  esse campo muda na seleção e que o texto fecha/atualiza corretamente.
 
 ### 13.4 Estado da implementação e pendências
 
-- `EnsureNativeCombo` aloca/inicializa o combo, popula as 17 strings, anexa à
-  janela e posiciona em tentativa em `(468,18)`.
+- `EnsureNativeCombo` agora aloca um `CUIGroupSkin` de **0x88 bytes**,
+  executa o construtor **0x9ea0d0** e o `OnCreate` **0x9dcfd0(owner,0,0)**,
+  extrai o combo de `owner+0x84` e o desanexa da lista de filhos `owner+0x50`
+  antes de anexá-lo à janela de enchant. Assim o `OnCreate` nativo executa a
+  inicialização posterior ao `Create` e instala os callbacks com capture do
+  owner; o texto extra em `owner+0x80` não é anexado à janela.
+- A população chama `0x9ebf70(combo, &str, 0)` para cada um dos 17
+  `std::string` temporários; não há mais allocation/links manual dos nós. Depois
+  da população, a lista é redimensionada com `0x9e3570` para `17 *
+  list+0xb8` e o scroll é executado; o log agora percorre os ponteiros reais do
+  vetor e lê o texto do controle filho em `item+0xe8+0x80`.
+- Na build anterior `89b1ff...`, a ignorar inicial era aplicada a cada reabertura
+  e podia descartar a primeira escolha do usuário. A build `415cdd...` limita isso
+  a `sel==0` na primeira criação (`g_nativeComboSerial`) e foi validada runtime.
 - `PollNativeCombo` marca `g_pendingFilter` quando o índice muda.
-- A DLL experimental foi compilada, mas ainda não foi deployed nem testada
-  in-game.
-- Validar em runtime: assinaturas/inicialização do combo, links da lista,
-  functor `0x104657c`, posição `(468,18)` e mudança de `list+0xdc` na seleção.
+- A população nativa foi compilada e deployada nas builds `e3451c...`,
+  `60ea33...`, `89b1ff...` e `415cdd...`; os testes runtime estão registrados nas
+  seções 13.5 e 13.5.2. O fonte atual corresponde à build `415cdd...`.
+- Validar em runtime: chamada de `AddItem`, links terminando na sentinela,
+  callbacks remanescentes, posição `(468,18)` e mudança de `list+0xdc` na
+  seleção.
 - Conferir `enchant_proxy.log` (`combo nativo`, `selecao`) e ausência de
   crash/duplicação antes de considerar o caminho aprovado.
+
+### 13.5 Diagnóstico do primeiro teste do combo
+
+- O log da proxy mostra `proxy iniciada`, janela encontrada e três criações de
+  combo, todas com `sel=-1`; não há linha de seleção.
+- Portanto, a DLL experimental foi carregada e a criação foi chamada. A ausência
+  visual não é um problema de deploy.
+- Comparação com o caminho real em `0x9dd1af–0x9dd20e` mostra que o jogo faz
+  `BaseCtor` → vft `0x103fb64` → `+0x7c=1` → vft `0x1045bd4`. A implementação
+  experimental omitia o estado intermediário e o flag `+0x7c`.
+- Hipótese a validar: essa inicialização incompleta impede a renderização. O
+  log foi ampliado com os campos de retângulo do combo para o próximo teste.
+- A build corrigida foi gerada com MD5 `9d4460234bbc9098c4bbeded0face689`;
+  deployment e teste in-game ainda estão pendentes.
+- O segundo teste manteve a UI padrão. O log mostrou `rect=468,18,0,0` e a
+  análise das vtables corrigiu os offsets: o valor anterior era tamanho, não
+  posição. O `SetPos` correto é `0xa23450`; a build corrigida tem MD5
+  `cda0db68e39040a2219070b02e6d8e0a`, com deployment/teste pendentes.
+- O combo passou a aparecer com ícone, mas a lista permaneceu vazia. O construtor
+  real `0x9d0660` confirma `list+0xd4` = sentinela, `list+0xd8` = contador e
+  `list+0xdc` = seleção. O preenchimento manual incrementava o contador, mas
+  bypassava a insertion nativa e terminava a cadeia com próximo nulo. Build
+  inicial com MD5 `1287df639100232bc3d558a01ef6d646`. Uma build de diagnóstico
+  com MD5 `c2881036175945a1ae6fe628bba4c68e` também registra dimensões, vector e
+  links dos nós. O teste mostrou `count=17`, `dims=162,16`, `vec=2`, mas só “Sem
+  filtro”. A build MD5 `1e7adc860ebd833133802e23f38ece0c` percorre a cadeia
+  dos nós para identificar o percurso; deployment/teste pendentes.
+- RE estático posterior: os chamadores reais de `0x9ebf70` constroem um
+  `std::string` e chamam `AddItem(combo, &str, 0)`. A população manual criava
+  nós com links diferentes e não executava a insertion/scroll nativa; por isso
+  `count=17` não garantía renderização dos 17 itens. A fonte foi alterada para
+  usar essa API.
+- O log da build com owner nativo também registra `list+0x134`, seleção/flags e
+  o texto dos controles visíveis (`list+0xc8..0xcc`), para distinguir dados da
+  lista de renderização. Esses campos ainda precisam de validação runtime.
+- Build com a população nativa: MD5 `e3451c73c0f0f693b0ddb68945f06ac0`.
+  Cliente confirmado fechado; DLL deployada em `<pasta-do-client>` com hash
+  idêntico e backup `binkw32.dll.bak_pre_additem_20261218_235713`. Teste
+  in-game do dropdown ainda pendente.
+- Build com `CUIGroupSkin` nativo: MD5 `60ea33d62f09b57f2baf04c95d103dd1`.
+  Cliente confirmado fechado; DLL deployada com hash idêntico e backup
+  `binkw32.dll.bak_pre_groupowner_20261219_082345`. O teste da lista e da
+  seleção inicial continua pendente.
+- Build com lista expandida via `0x9e3570`: MD5 `89b1ff31889c6448b37775cfc8a99891`.
+  Cliente confirmado fechado; DLL deployada com hash idêntico e backup
+  `binkw32.dll.bak_pre_listsetsize_20261219_083450`. No teste runtime o log
+  mostrou `count=17`, `vec=18` e os 17 textos, e os filtros apareceram; alguns
+  filtros funcionaram, outros mantiveram o filtro anterior e uma seleção causou
+  crash. Portanto a expansão da lista funcionou, mas o conjunto ainda não está
+  validado.
+
+### 13.5.1 Crash do teste com a build `89b1ff...`
+
+- O cliente fechou com `0xc0000005`; EIP `0x004e5353`, `eax=edx=0xf5ffffff`.
+  O frame `0x004e5353` executa `mov cl, byte ptr [eax]` no construtor de
+  `std::string` (`0x4e5330`), ou seja, recebeu um ponteiro de string inválido.
+- A cadeia estática do crash é `0x4e5353 <- 0xa9f1dd (0xa9f030) <- 0x7ea72a
+  (função iniciada em 0x7ea710)`. Em `0xa9f1d1` é chamada `0x7a6e90`; essa
+  função lê `[ecx+0x1c]` e, se diferente de `-1`, usa `[ecx+0x2c]` como base de
+  um vetor de strings. O valor retornado chegou a `0x4e5353` como `0xf5ffffff`.
+- A RTTI das vtables próximas identificou `CBmpObjWnd` (`0x1025408`) e
+  `C3DCooRendering` (`0x10255b8`). O topo do crash pertence a esse caminho de
+  renderização/estado de item, **não** a `CUIGroupSkin` (`0x1047104`). O report
+  sozinho não prova qual filtro ou qual escrita anterior corrompeu o estado;
+  não atribuir o crash ao lambda1 sem uma trilha de runtime.
+- O log da build terminava em `selecao inicial ignorada=15`; a relação exata
+  entre essa seleção, a recriação da UI e o crash ainda precisa ser confirmada
+  com o log da próxima build.
+- As mudanças `ClearStdFunction(combo+0xa0)` e `g_nativeComboSerial` foram
+  compiladas na candidata `415cdd...` e deployadas; o resultado runtime está na
+  seção 13.5.2.
+- Validação estática nova: o cleanup nativo em `0x9d1fb0`/`0x9d2037` confirma
+  o layout usado por `ClearStdFunction`: manager em `stdfunc+0x24`, destructor
+  em `vft+0x10` e `freeIt = (functor != stdfunc)`. A implementação atual segue
+  esse contrato; a chamada e a ausência de reentrância ainda precisam de teste.
+- Validação estática nova do `DetachChild`: `BaseCtor` (`0xa1b190`) cria a
+  sentinela em `parent+0x50` e o contador em `parent+0x54`; `Attach`
+  (`0xa1b780` → `0xa1a830`) usa nós de `0xC` bytes, objeto do filho em `+8` e
+  parent do filho em `+0x10`. A remoção atual de links, decremento do contador
+  e free de `0xC` corresponde a esse layout. Não há evidência estática para
+  mudar essa função.
+- Candidata compilada para arquivo temporário: MD5
+  `415cdd524ebcc3a05368ca1ed354c003`; PE x86 e as mesmas 73 exportações da DLL
+  deployada. Foi feito backup `binkw32.dll.bak_pre_clearlambda_20261219_085209`
+  (MD5 anterior `89b1ff31889c6448b37775cfc8a99891` verificado) e a candidata foi
+  deployada com cliente confirmado fechado. O teste runtime está na seção 13.5.2.
+
+### 13.5.2 Resultado runtime da build `415cdd...`
+
+- Todos os filtros funcionaram e não ocorreu crash durante o teste. Isso valida
+  a população da lista, a seleção e as mudanças de callback nessa build.
+- A UI **reabriu** na troca. A reabertura é causada pelo caminho ainda presente
+  em `GameMsgHook`: `g_pendingFilter` chama `Game_CloseWindow` e a fase 2 recria
+  a janela com `Game_SetupEnchantUI`; não é um crash nem uma falha da lista.
+- A funcionalidade de filtro está validada, mas a meta de trocar sem reabrir a UI
+  ainda não foi alcançada. Não reintroduzir `Setup` ao vivo sem resolver primeiro
+  as duplicações e os crashes já documentados nas seções 7 e 13.
+- Próxima etapa: RE estático para mapear uma atualização ao vivo com ciclo de
+  vida seguro. A baseline funcional está preservada para rollback no arquivo
+  `binkw32.dll.bak_baseline_415cdd_20261219_085900` (MD5
+  `415cdd524ebcc3a05368ca1ed354c003`); nenhuma build experimental deve
+  sobrescrevê-la. Qualquer deploy exige cliente fechado e backup novo.
+
+### 13.6 Limitação estrutural do combo
+
+- A vtable `0x1047104` tem RTTI `CUIGroupSkin`; seu `OnCreate` (`0x9dcfd0`)
+  cria o combo em `+0x84` e configura callbacks com capture do `CUIGroupSkin`.
+- Portanto, o `CUIComboBox` não é um controle genérico da janela de enchant.
+  Anexá-lo diretamente a `wnd` e replicar callbacks manualmente não reproduz o
+  contexto nativo esperado.
+- Decisão do usuário: continuar no combo. O próximo RE deve mapear o embedding
+  em `CUIGroupSkin` antes de novas builds; o baseline v13 continua preservado.
+- Fallback aprovado: se esse RE não permitir um embedding funcional, seguir a
+  aba nativa da seção 14.
 
 ## 14. Plano da aba nativa — relatório do subagente `native_embed_plan`
 
@@ -699,3 +859,310 @@ Para a **lista nativa**, acrescentar somente:
 3. um exemplo funcional completo de lista/popup nativo.
 
 Não é necessário RE de renderer/input nem do refresh ao vivo para esse plano.
+
+## 15. RE estático para eliminar a reabertura (2026-12-19)
+
+Escopo: duas revisões independentes somente leitura do exe
+`2025-07-16_Ragexe_175220998_clientinfo_patched.exe` (MD5
+`dbb122e53c81ac865fafd0fefafad5e8`, base `0x400000`). Nenhum runtime novo foieito; a build `415cdd...` permanece a baseline validada e o rollback.
+
+### 15.1 O que o Setup faz e não faz
+
+- `0x9c07e0` grava container em `wnd+0x100`, luaIndex em `wnd+0xf8/+0xfc`,
+  reseta o renderer em `wnd+0xf4` e insere nós em `page+0xd4`. O laço percorre
+  **todos** os elementos de `container+0/+4`; a antiga nota de “somente elemento
+  0” foi corrigida acima.
+- O Setup **não acessa** `wnd+0xe8/+0xec/+0xf0` (subpáginas) nem
+  `page+0xc8/+0xcc` (vector de controles). Erase da lista + Setup remove a
+  duplicação de armas, mas não propaga o novo grupo para as subpáginas.
+- Container nulo faz `Setup` fechar a janela por `0xa2e770`; isso precisa ser
+  tratado antes de qualquer chamada ao vivo.
+
+### 15.2 Limpeza e controles
+
+- `0x7936c0` usa o segundo argumento como sentinela; o primeiro é ignorado. Ele
+  destrói os nós de `0x100` e as strings, mas não self-linka a sentinela nem zera
+  `_Mysize`; o caller deve fazer ambos. Há um assert de checked iterator se o
+  tamanho estiver em `-1`.
+- `0x9b51e0` (`ClearTargetItems`) destrói os controles de `page+0xc8/+0xcc` e
+  zera a seleção. Varredura de chamadas e referências no `.text` encontrou **zero
+  chamadores/referências nativas** para essa função; o builder é chamado apenas
+  na criação. Não usá-la no re-Setup ao vivo.
+
+### 15.3 Sincronização de subpáginas
+
+- `0x9bf510` é `thiscall` com `ret 8`; `arg2` não é lido. `arg1` é lido somente
+  como `[arg1+0xe8]` nos três slots. `0x9a55d0` é apenas
+  `lea eax,[ecx+0x90]; ret`, não um resolvedor de item.
+- O callback nativo é instalado em `0x9b0d30–0x9b0d68` no listbox
+  `[wnd+0xe0]+0xe8`, com capture `wnd` e functor vft `0x1044968`. A RTTI dá a
+  assinatura `(CUITargetItem*, const ITEM_INFO&)`. No invoker `0x9bd490`, o
+  `arg1` recebido é um ponteiro para `CUITargetItem*`; o sync recebe o filho,
+  e a cadeia é `CUITargetItem+0xe8 → CUIGameItem* → +0x90` (objeto de dados
+  validado pelo guard). Chamar `0x9bf510(wnd,wnd,0)` calcula
+  `[[wnd+0xe8]]+0x90`, que não é esse objeto; isso é consistente com as falhas
+  antigas, mas a causalidade runtime não foi provada.
+- O epílogo de `0x9bf510` chama `CUIEnchantUI::vft+0x98` = `0xa23340`, que grava
+  `wnd+0x58=1` e propaga notify; esse efeito colateral precisa ser considerado.
+- `wnd+0xe0` é **`CUIListBoxEx<CUITargetItem,ITEM_INFO>`** (vft `0x10445ac`),
+  não `CUIEnchantPage`. Os slots finais das abas, após os overrides do
+  `OnCreate`, são:
+  - `A0=[wnd+0xe8]`: `CUINormal` (vft `0x1043e68`); filhos
+    `B=CUINormalRandom` (`0x10437d4`) e `C=CUINormalPerfect` (`0x10438c8`).
+  - `A1=[wnd+0xec]`: `CUIUpgrade` (vft `0x1043f44`); filhos
+    `B=CUIUpgradeRandom` (`0x1043ab0`) e `C=CUIUpgradePerfect` (`0x1043ba4`).
+  - `A2=[wnd+0xf0]`: `CUIReset` (vft `0x1043c98`), operado diretamente.
+- O construtor `0x9b2630` inicializa `+0x88` como estrutura de nós de `0x18`
+  bytes (chave/valor) e `+0x90` como lista intrusiva de nós de `0xc` bytes.
+  As routines de preenchimento foram mapeadas, mas repetir `0x9bf890` em uma
+  janela viva não é provado seguro.
+- Para `CUIReset`, existe uma cadeia nativa completa: `0x9bf510` grava
+  `+0xa4/+0xa8/+0xac` → notify `0x9c00c0` → `0x9c0e80` lê `page+0xa4` e chama
+  `0x9c1aa0(container+0x38)`, que atualiza ingredientes/texto. Para Normal e
+  Upgrade não foi encontrada uma routine única dirigida pelo container; os
+  handlers usam Lua/registry e rebuild específico.
+- `0x9c03a0` e `0x9c1580` têm efeitos colaterais e desreferências de listas;
+  copiar luaIndex/container não é suficiente para recompor todas as listas.
+- Existem blocos `0x9c0240` e `0x9c0290` com assinatura `(this,lo,hi,container,item)`
+  e `ret 0x10`, mas **nenhuma referência ou chamador direto foi encontrado**.
+  Eles apenas duplicam partes do sync e não são uma solução aprovada.
+
+### 15.4 Seleção e candidata de sync
+
+- A factory `0x9b4ec0` cria `CUITargetItem` e seu `OnCreate` (`vft+0x3c` =
+  `0x9baa80`) já aloca `CUIGameItem` em `item+0xe8`; não há um chamador externo
+  obrigatório para esse campo.
+- A seleção ativa é tratada pelo callback do filho em `child+0xc0` (invoker
+  `0x9bd390`): ele percorre `page+0xc8/+0xcc`, marca o filho selecionado e grava
+  `page+0xdc = child+0x94`. Não existe uma API pública simples de `SetSelection`.
+- Erase puro + `Setup` **não toca** `page+0xc8/+0xcc` nem `page+0xdc`; se o vector
+  estiver preenchido, os `CUITargetItem` e seu `+0xe8` continuam vivos. Já
+  `ClearTargetItems` esvazia o vector e define seleção `-1`, eliminando o `arg1`
+  nativo válido.
+- Sequência mínima **candidata, ainda hipótese**:
+  1. erase somente dos nós de `page+0xd4` (`0x7936c0`, sentinela self-linked,
+     `_Mysize=0`), sem `ClearTargetItems`;
+  2. `0x9c07e0(wnd,lo_novo,hi_novo)`;
+  3. escolher o `CUITargetItem` do vector cujo `child+0x94 == page+0xdc`, com
+     índice válido e `child+0xe8 != 0`;
+  4. chamar `0x9bf510(this=wnd,arg1=child,arg2=0)`.
+- A escolha do item selecionado tem pareamento nativo com a subpágina; escolher
+  outro filho é risco maior porque o guard lê o conteúdo dele. A segurança de
+  reentrância, os guards, os notifies e o efeito `wnd+0x58=1` ainda não foram
+  validados em runtime.
+- Implementação experimental no fonte com logs de início, filhos, Setup e sync.
+  Build MD5 `6cc25a8ec637282838009886a825701d`, PE x86 e as mesmas 73
+  exportações. Com autorização e cliente fechado, foi feito backup
+  `binkw32.dll.bak_pre_live_candidate_20261219_095005` (MD5 da baseline
+  `415cdd...` verificado) e a build experimental foi deployada.
+- **Resultado runtime no caso de encantamento perfeito (grupo 47):** a UI não
+  reabriu, o filtro mudou e não houve crash nem travamento de input. O log
+  mostra `live candidate ... wnd58=1` nas trocas. O rollback
+  `binkw32.dll.bak_baseline_415cdd_20261219_085900` permanece intacto.
+- **Caso ainda sem filtro:** armadura Graywolf com opção aleatória (grupo 1).
+  O dropdown muda, mas a lista aleatória continua igual; ver a seção 16.
+
+### 15.5 Pendências restantes após o teste da candidata
+
+1. O caso perfeito do grupo 47 passou no teste; faltam validar as abas
+   Normal/Upgrade/Reset e outros grupos, incluindo os guards, notifies e
+   `wnd+0x58=1` fora desse cenário.
+2. Medir os efeitos de `0x9c03a0` e da interação com o gate de input; não
+   presumir causalidade dos crashes antigos.
+3. A invocação de `0x9c0240`/`0x9c0290` permanece sem xref, mas não é prioridade
+   enquanto não houver uma routine que recomponha as listas.
+4. Filtrar a lista aleatória do Graywolf (seção 16) sem regressar no caso
+   perfeito.
+
+### 15.6 Rollback
+
+- Baseline funcional preservada: DLL MD5 `415cdd524ebcc3a05368ca1ed354c003`.
+- DLL atualmente deployada: build com rótulos em inglês, MD5
+  `e31849d76574d585dc6d41d3a90f8d00`. Backup da build anterior `6cc25a...`:
+  `binkw32.dll.bak_pre_english_filter_20261219_174227`.
+- Cópia de rollback: `binkw32.dll.bak_baseline_415cdd_20261219_085900`, com o
+  mesmo hash da baseline verificado. Nenhuma build experimental deve
+  sobrescrevê-la; deploy futuro exige cliente fechado, backup novo e autorização.
+
+## 16. Lista aleatória do Graywolf — achado runtime e causa estrutural
+
+- No teste com armadura Graywolf com opção aleatória, o filtro não produziu a
+  mudança esperada na lista. O log captura `orig lo=1 hi=0` e registra as
+  chamadas `lo=7000001`, `lo=1000001` e `lo=1`; não há crash nos trechos
+  inspecionados do log.
+- O grupo da Graywolf é `1` em `EnchantList.lub`. O `GetEnchantInfo` do
+  `EnchantList_f.lub` decodifica `filtro*1000000 + grupo`, mas filtra somente
+  `slotInfo.PerfectECTbl`; cada `slotInfo.EnchantRateTbl` é passado integralmente
+  para `C_SetEnchant`.
+- As variantes filtradas são pré-construídas somente quando há pelo menos
+  `EnchantFilterMinOrbs` (12) orbes em `PerfectECTbl`. Isso pode atingir o grupo
+  1, mas a ausência de filtro na lista aleatória já está confirmada pelo código;
+  a causa exata da apresentação in-game ainda precisa ser validada com a nova
+  build.
+- A decisão anterior de deixar `EnchantRateTbl` sem filtrar está registrada no
+  handoff. O pedido atual muda esse escopo: a lista aleatória também precisa
+  respeitar o filtro. Não alterar o servidor nem o resultado aleatório sem uma
+  validação específica.
+- `CheckFile` é executado antes de `LoadAllData` e exige que a soma das taxas
+  de cada grau seja exatamente `100000`. A filtragem, portanto, não pode remover
+  entradas da tabela original nem ocorrer antes dessa validação. A candidata
+  deve criar uma tabela local nova somente dentro de `GetEnchantInfo`, no
+  `C_SetEnchant`, preservando `slotInfo.EnchantRateTbl` para as demais variantes.
+- A bridge `C_SetEnchant` está em `0x6569f0` e chama a routine nativa
+  `0x653400`; no corpo inspecionado desta não há comparação com `100000`.
+  Isso é evidência estática, não validação runtime de tabela parcial ou vazia.
+- O request aleatório `0x0B9B` tem 12 bytes e não transporta `EnchantRateTbl`
+  nem o orbe selecionado. No rAthena local, o sorteio usa o banco do servidor.
+  Logo, filtrar o Lua altera o modelo/lista local da UI, mas **não restringe
+  quais resultados o servidor pode produzir**.
+- Simulação offline Lua 5.1 com os lubs reais e mocks dos `C_*`: no grupo 1,
+  antes da mudança as variantes enviavam 114 entradas aleatórias; com a
+  filtragem não destrutiva proposta, Status=30, Ataque=0, Defesa=10,
+  Cast/Delay=1, HP/SP=0 e Espadachim=6. Os casos perfeitos do grupo 47 não
+  mudaram. Isso é teste de simulação, não teste in-game.
+- **Decisão do usuário:** o filtro deve afetar somente a lista exibida na UI;
+  o resultado aleatório do servidor não será restringido e nenhum servidor será
+  alterado nesta etapa.
+- **Alteração aplicada no client (fora do repo):** `EnchantList_f.lub` ganhou
+  uma tabela local `filteredRateTbl` para `C_SetEnchant`; quando `filtro > 0`,
+  somente entradas que passam em `EnchantFilterMatch` são copiadas. A tabela
+  original não é mutada. Backup:
+  `EnchantList_f.lub.bak_pre_random_filter_20261219_101618` (MD5
+  `d45c0b3a9a498d218a6f2d8e36eda79b`); novo MD5
+  `0416f26dd0f5c81749a2071e10279916`.
+- Validação offline Lua 5.1 contra o backup: grupos base 1 e 47 idênticos;
+  listas perfeitas das variantes testadas idênticas; contagens aleatórias do
+  grupo 1 = Status 30, Ataque 0, Defesa 10, Cast/Delay 1, HP/SP 0 e
+  Espadachim 6; tabelas originais preservadas (58/34/22). O `CheckFile` global
+  retornou falso **igualmente no backup e na versão nova** no ambiente com
+  mocks, portanto isso não valida o load real. Teste in-game pendente.
+- **Resultado runtime após a alteração:** Status/atributo e Defesa
+  funcionaram corretamente na lista aleatória da Graywolf; **Ataque esvaziou
+  a lista**. A simulação offline já previra Ataque=0, então o próximo achado a
+  investigar é o casamento dos orbes de ataque (`Wolf_Orb_Ran/War/Mag` etc.)
+  com `EnchantFilterWords[2]`, sem regressar Status/Defesa.
+- Instrumentação temporária aplicada para confirmar a resolução em runtime:
+  log de `id`, `type(tbl)`, `type(ItemDB_To_ItemID)` e existência de `info`
+  para `Wolf_Orb_Ran_1`, `War_1`, `Mag_1`, `Def_1` e `Str_1` no filtro Ataque.
+  Backup da versão funcional anterior:
+  `EnchantList_f.lub.bak_pre_item_debug_20261219_102507` (MD5
+  `0416f26dd0f5c81749a2071e10279916`); build de diagnóstico MD5
+  `603eab039dceb01ede26b79ba5486c04`. Nenhum comportamento de filtro foi
+  alterado por essa instrumentação.
+- **Causa confirmada no log runtime:** para os orbes testados, `id=nil`,
+  `tbl_type=nil`, `map_type=nil` e `info=false` durante `LoadAllData`. Ou
+  seja, `SystemEN/iteminfo.lua` e `ItemDBNameTbl.lub` ainda não estavam
+  carregados quando as variantes foram pré-construídas; o fallback pelo
+  AegisName explica Status/Defesa funcionarem e Ataque ficar vazio.
+- Candidata de correção de carga: `EnsureFilterData` é chamado no início de
+  `LoadAllData` somente quando `IS_CLIENT == true`. Se `tbl` ou
+  `ItemDB_To_ItemID` não for tabela, tenta `dofile("SystemEN/iteminfo.lua")` e
+  `dofile("LuaFiles514/Lua Files/ItemDBNameTbl.lub")` via `pcall`, registrando
+  resultado e tipos no log. A instrumentação específica foi removida. Backup:
+  `EnchantList_f.lub.bak_pre_loadfix_20261219_102719` (MD5
+  `603eab039dceb01ede26b79ba5486c04`); nova MD5
+  `7b27d02c141ad855a730867a33ca73b3`. Sintaxe e simulação com dados reais
+  passaram (Ataque=92; grupo 47 perfeito=45), mas o carregamento por `dofile`
+  ainda precisa ser validado no cliente.
+- O log da candidata mostrou `iteminfo=true`, mas `itemdb=false`: o caminho
+  `LuaFiles514/Lua Files/ItemDBNameTbl.lub` não existe para `dofile` no
+  cliente. A candidata foi alterada para não depender desse `.lub`: se
+  `ItemDBNameTbl` existir, é reutilizado; senão, `EnsureFilterData` reconstrói
+  nome→ID a partir do `tbl` carregado, usando o menor ID em duplicidades.
+  Backup: `EnchantList_f.lub.bak_pre_reverse_map_20261219_103200` (MD5
+  `7b27d02c141ad855a730867a33ca73b3`); nova MD5
+  `3a468058218b6bc17878cbc0e2233e2f`.
+- Offline com o fallback e sem o mapa oficial: os IDs de `Ran_1`, `War_1` e
+  `Mag_1` conferem com o GRF; Ataque=89 e grupo 47 perfeito=45. Os 3 itens
+  a menos que o resultado oficial (92) são `Wolf_Orb_Skill_52/53/54`; os nomes
+  de recurso no `itemInfo` solto são inconsistentes (`Skill_2`, `Skill_4`,
+  `Skill_42`). Não há itens extras no fallback; o resultado ainda precisa ser
+  validado no runtime.
+- **Runtime intermediário:** Ataque populou, mas Status mostrava todas as
+  orbes e Ataque também incluía orbes de Status. Duas causas foram confirmadas:
+  `EnchantFilterHasWord` usava `"%%a"`, que nunca detecta letras e transformava
+  a busca em substring; e o fallback reverso escolha IDs errados em nomes
+  duplicados (ex.: `Wolf_Orb_Agi_1` apontava para Snapdragon's Illusion
+  Crystal).
+- Correção aplicada: fronteira de palavra usa `"%a"`; `EnchantFilterIdOverrides`
+  agora contém 2.365 IDs oficiais de todos os itens usados nas tabelas de
+  enchant, extraídos do `ItemDBNameTbl` do GRF; o fallback reverso usa somente
+  nomes sem duplicidade. Backup anterior à tabela Graywolf:
+  `EnchantList_f.lub.bak_pre_official_wolf_20261219_103756` (MD5
+  `3a468058218b6bc17878cbc0e2233e2f`); backup antes da cobertura completa:
+  `EnchantList_f.lub.bak_pre_all_enchant_ids_20261219_103846` (MD5
+  `1906ca98b123153d01760bfcf8310d57`). MD5 antes da patch de Ataque/classe:
+  `eec1eda29452990c4e09035f8585b782`.
+- Validação offline com `itemInfo` real e referência pelo mapa oficial: todos
+  os conjuntos testados são idênticos. Graywolf: Status=30, Ataque=87,
+  Defesa=10, Cast/Delay=4, HP/SP=0, Tam/Raça/Elem=13 e Espadachim=6; grupo 47:
+  perfeito base=318, Status=2 e Espadachim=45. A validação in-game parcial
+  está registrada nas notas abaixo.
+- **Runtime atual:** Status voltou correto; Ataque melhorou, mas mantém
+  overlap com orbes de Status. A inspeção das descrições reais confirma que
+  isso não é mais falso-positivo de substring: no +11, `Wolf_Orb_Str_2/3`
+  dão dano físico corpo a corpo, `Dex_2/3` dano à distância, `Int_2/3` dano
+  mágico, `Luk_2/3` dano crítico e `Agi_2/3` HIT. Com a regra atual de
+  "qualquer palavra-chave", essas orbes pertencem a Ataque e Status
+  simultaneamente. **Decisão do usuário: manter o overlap**; não aplicar
+  prioridade de Status nem tornar as categorias exclusivas.
+- Validação runtime adicional: **Defesa está correta**. Status, Ataque e
+  Defesa foram validados in-game com o overlap mantido; Pistoleiro,
+  Size/Race/Element e as demais abas/grupos foram validados depois, conforme a
+  consolidação abaixo.
+- **Cast/Delay:** no primeiro enchant testado, o slot mostrou somente uma
+  pedra compatível; no enchant seguinte, com o mesmo filtro, já apareceram
+  outras opções. Portanto o fato não foi confirmado como falha do filtro e
+  pode depender do pool/inventário do item.
+- **Mojibake do item 310510 — correção pontual aplicada e validada em runtime:**
+  os dois campos `unidentifiedDisplayName` e `identifiedDisplayName` de
+  `SystemEN/LuaFiles514/itemInfo.lua` tinham o nome coreano CP949 (`마도사`).
+  Foram substituídos por `Wolf Orb(Mage) Lv 3`, em ASCII, consistente com os
+  orbes 310504 e 310507. Não houve conversão do arquivo misto inteiro. Backup:
+  `itemInfo.lua.bak_pre_mage_name_20261219_175913` (MD5
+  `cbc2184b387f223367cafaea8aec350a`); MD5 atual
+  `c0a5bb8ca8146634005716a8c601d47b`. A comparação byte a byte confirmou que
+  somente os dois nomes mudaram. Validação in-game confirmada pelo usuário após restart.
+- **Filtro de classe — Graywolf slot 2 perfeito:** o filtro 15 (Pistoleiro)
+  incluía indevidamente `Wolf_Orb_Skill_24` (item 310539, Diamond Grave:
+  `SO_DIAMONDDUST`/`SO_EARTHGRAVE`, Sorcerer → linha 11) e
+  `Wolf_Orb_Skill_53` (item 314275, Gust Hail: skills `KR_*`, Karnos/
+  `JT_KARNOS`, sem linha 7–16). `Wolf_Orb_Skill_43/44/45` são GS/RL → linha
+  15 e devem permanecer. Correção aplicada no Lua: 24 → `{ 11 }`; 53 removido do mapa de classe,
+  como 52/54, até existir um filtro Karnos. Backup:
+  `EnchantList_f.lub.bak_pre_attack_class_fix_20261219_173928` (MD5
+  `eec1eda29452990c4e09035f8585b782`); MD5 antes do filtro Size/Race/Element:
+  `96bf844cd00e2469800301e84974ea5b`.
+- **Filtro Ataque — falsos positivos (aplicado no Lua; validado em runtime):**
+  `EnchantFilterMatch` agora exclui orbes de classe e nomes com
+  `_Skill_` de Ataque, além de textos `damage taken` e `increases damage of`.
+  Defesa ganhou `reflected` e `damage taken`, portanto Reflection Reject sai
+  de Ataque e entra em Defesa. O overlap validado de STR/DEX/AGI/INT/LUK foi
+  preservado. Offline, `CheckFile` e `LoadAllData` retornaram `true` no atual
+  e no backup; Graywolf grupo 1: Ataque aleatório slot 2=19, slot 3=11 e
+  slot 1=1 (`Wolf_Orb_Force`); Reflection Reject aparece em Defesa. Validação
+  runtime confirmada pelo usuário: Ataque/Defesa corretos.
+- **Rótulos do dropdown em inglês:** `g_nativeNames` e `g_filters` agora usam
+  `No filter`, `Attack`, `Defense`, `Size/Race/Element`, `Swordsman`,
+  `Merchant`, `Thief`, `Archer`, `Mage`, `Priest/Monk`,
+  `Taekwon/Star Gladiator`, `Ninja/Kagerou`, `Gunslinger` e `Summoner`.
+  Os códigos 0–16 não mudaram. Build MD5 `e31849d76574d585dc6d41d3a90f8d00`;
+  comparação normalizada do `.text`: zero diferenças de instruções e 73
+  exportações idênticas. Backup da DLL anterior:
+  `binkw32.dll.bak_pre_english_filter_20261219_174227`. Validação runtime
+  confirmada pelo usuário: rótulos em inglês.
+- **Filtro Size/Race/Element (aplicado no Lua; validado em runtime):** skills
+  com `_Skill_`, textos `increases damage of` e dano mágico genérico com
+  `every element` foram excluídos. Orbes reais `Bless_*`, `Above`, `M_F` e
+  `P_F` foram preservados. Backup:
+  `EnchantList_f.lub.bak_pre_size_race_fix_20261219_174923` (MD5
+  `96bf844cd00e2469800301e84974ea5b`); MD5 atual
+  `57177bb2dbe8cdf852f280a1e8057617`. Offline: demais filtros sem diferenças,
+  Graywolf grupo 1 sem orbes em filtro 6 e `CheckFile`/`LoadAllData` = true.
+  Validação runtime confirmada pelo usuário.
+- **Validação runtime consolidada (usuário):** Pistoleiro, demais abas/grupos,
+  Cast/Delay, aparência/posição e troca sem reabrir a UI foram confirmados como
+  funcionando. O item 310510 teve os dois nomes alterados para
+  `Wolf Orb(Mage) Lv 3`; nome validado in-game pelo usuário após restart.
+  Classes/Karnos ausentes no servidor
+  permanecem fora dos filtros até estarem disponíveis para validação.
