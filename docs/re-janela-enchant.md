@@ -1166,3 +1166,20 @@ Escopo: duas revisões independentes somente leitura do exe
   `Wolf Orb(Mage) Lv 3`; nome validado in-game pelo usuário após restart.
   Classes/Karnos ausentes no servidor
   permanecem fora dos filtros até estarem disponíveis para validação.
+
+## RE de fontes do exe — referência (2026-12-20)
+
+- `EnchantUI` = `0x9b0380`; janela de item com `itemwin_mid.bmp` = `0x9cb790`.
+- Textos com `"Gulim"` (VA `0xfd5e0c`) passam por `0x546740`, que procura
+  somente as entries 0–11 da tabela de fontes e retorna a entry 0 quando não
+  encontra.
+- Setters: `0x9ae060` grava o índice em `+0xd4`; `0x9a7b10` em `+0x88`;
+  `0x9aa690` em `+0x120`. O downstream segue para `0xa25a70` → `0x546f60`.
+- Textos específicos de status em `0x8b66a0` passam índice 1 (Arial/ANSI), não
+  a entry 0.
+- Para ajuste futuro isolado de enchant/item, atribuição direta de índice nos
+  campos específicos é mais determinística que alterar a tabela global; validar
+  glifos ANSI se o texto contiver coreano.
+- O candidate de fonte anterior `d417ed...` também difere no byte de startup
+  `0x9b9233`; não deve ser tratado como alteração exclusivamente de fonte.
+- Análise estática somente leitura; nenhum patch baseado nela foi deployado.

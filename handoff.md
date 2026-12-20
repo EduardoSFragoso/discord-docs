@@ -542,36 +542,34 @@ depende de caminho fixo.
   estado atual (clientinfo langtype 12 + service_brazil; lembrar das
   cópias de conveniência na raiz do zip — ver seção acima).
 
-## EULA da intro (RE do exe — removido por startup state; UI restante em RE, 2026-12-20)
+## EULA e fonte do client (estado validado, 2026-12-20)
 
 Objetivo: abrir o client direto no login, sem o clique no "agree" da EULA,
 para facilitar o teste in-game dos **encantamentos das armas Glacier** (UI de
 enchant, grupos 31/47 — NPC "Visual Stones", já funcional).
 
 **Estado validado atual:** o exe deployado em `<pasta-do-client>` tem MD5
-`1bc217d7fcbe2cef50b16abb99c5f129` e é derivado do backup pré-EULA limpo
-`38b1063e5591c7f1c47324bb555fc1e3` com **exatamente 1 byte** alterado:
-file `0x9b9233` / VA `0xdb9e33`, displacement do `je` em VA `0xdb9e32`, de
-`0xc7` para `0x22`. Com `langtype 12`, o startup passa a selecionar o estado 2
-(login) em `0xdb9e56` em vez do estado 1 (EULA) em `0xdb9dfb`. Teste do usuário:
-**EULA ausente e login correto**. Este exe herda do base patcheado pelo
-WARP0716 os patches `CustomFontName=Tahoma` e `CustomFontHgtOffset=3`; não
-contém patch adicional de fonte nosso nem o stub experimental da intro.
+`6cb2191cbf3bec51363d02065534b505`. Ele preserva o fix de um byte do EULA e
+restaura a chamada original de `CreateFontA` em VA `0x544c64` (file
+`0x144066–0x144069`: `11 da 71 01` → `14 11 fc 00`), desativando o hook
+FONTAIN herdado do WARP0716 que aplicava `Tahoma` e soma `3` à altura. Teste do
+usuário: **EULA ausente, login correto e UI “quase perfeita”**, apenas com a
+fonte um pouco pequena para legibilidade.
 
-- O exe anterior, MD5 `d3b6a58dff5d2be15ab6781c9e052120`, foi preservado com
-  MD5 validado em `<pasta-rathena>\backup_sakray`.
-- O candidate original está em `<pasta-rathena>\backup_sakray` com o sufixo
-  `candidate_eula_skip_state2_1bc217d7fcbe2cef50b16abb99c5f129`.
+- O exe anterior `1bc217d7fcbe2cef50b16abb99c5f129`, com o hook de fonte do
+  WARP, foi preservado com MD5 validado em `<pasta-rathena>\backup_sakray`;
+  o exe `d3b6a58dff5d2be15ab6781c9e052120` também permanece preservado.
+- Testes descartados: altura `+1` com nome de fonte original
+  (`c7125f9412b4101cba4bc44201b5ce96`) quebrou o layout; Tahoma sem offset de
+  altura (`9a5b2f5e62d6d968b2d2aa71fce804ef`) teve comportamento similar.
+  Redimensionar a UI inteira não foi escolhido: exigiria RE e ajuste de
+  coordenadas de muitas telas, com risco alto de regressão.
 - `clientinfo.xml` continua `langtype 12` / `servicetype korea` /
   `servertype primary`; `sclientinfo.xml` continua `langtype 0`. Os arquivos de
   serviço Brazil/Korea e os artefatos validados de DLL, `EnchantList_f.lub` e
-  `itemInfo.lua` conferem com as cópias preservadas. Os problemas restantes de
-  fontes/layout, status/XP/job e enchant/item estão em RE separada. O manifest
-  do WARP0716 confirma `CustomFontName=Tahoma` e `CustomFontHgtOffset=3`
-  herdados: a chamada de `CreateFontA` em VA `0x544c64` é redirecionada para o
-  stub em `0x171da11`, que aplica `Tahoma` e soma `3` à altura. O candidate
-  `6cb2191cbf3bec51363d02065534b505` restaura somente essa chamada original
-  (4 bytes) e está pendente de teste do usuário.
+  `itemInfo.lua` conferem com as cópias preservadas.
+- Para referência, o hook WARP usava o IAT de `CreateFontA` em `0xfc1114` e um
+  stub em `0x171da15`; o exe atual chama diretamente o IAT original.
 
 ### Arquitetura mapeada (VA; .text file = VA − 0x400C00)
 - Update da intro `0xd27560`: a cada frame zera buffer de eventos `0x15e8198`
@@ -620,8 +618,9 @@ contém patch adicional de fonte nosso nem o stub experimental da intro.
    compartilhado com essa thread.
 
 ### Próximos passos atuais
-- Concluir a RE de resolução de fontes de status/XP/job e de enchant/item no
-  exe atual, separando fatos estáticos de hipóteses; evitar novos patches cegos.
+- Manter o exe sem hook como baseline; qualquer ajuste de legibilidade deve ser
+  isolado por elemento, sem alterar a altura global nem redimensionar a UI
+  inteira.
 - Preservar o fix validado de um byte do startup; não reaplicar o stub
   experimental da intro nem o candidate de fonte sem validação isolada.
 - Registrar no handoff e nos docs de RE qualquer patch futuro, com MD5, diff e
@@ -1374,12 +1373,13 @@ filtro sem recriar a UI de encantamento.
   são idênticas às `service_korea` por MD5. O handoff anterior já registra
   resíduos cosméticos de fonte/HUD como aceitos. Nenhum arquivo foi alterado;
   o alinhamento de letras/números fica como revisão separada.
-- Revisão do EULA (2026-12-20): o exe deployado atual tem MD5
-  `1bc217d7fcbe2cef50b16abb99c5f129`, com o fix validado de um byte no startup;
-  o usuário confirmou EULA ausente e login correto. O exe anterior `d3b6...`
-  foi preservado com MD5 validado em `<pasta-rathena>\backup_sakray`. O backup
-  pré-EULA limpo continua `38b1063e5591c7f1c47324bb555fc1e3`. Os problemas
-  restantes de UI estão em RE de fontes separada.
+- Revisão do EULA/fonte (2026-12-20): o exe deployado atual tem MD5
+  `6cb2191cbf3bec51363d02065534b505`, com o fix validado de um byte no startup
+  e a chamada original de `CreateFontA` restaurada. O usuário confirmou EULA
+  ausente, login correto e UI “quase perfeita”, com fonte um pouco pequena.
+  Os exes `1bc217...` e `d3b6a58...` foram preservados com MD5 validado em
+  `<pasta-rathena>\backup_sakray`; o backup pré-EULA limpo continua
+  `38b1063e5591c7f1c47324bb555fc1e3`.
 
 ### Limitação estrutural do combo experimental
 
@@ -1437,9 +1437,10 @@ em [docs/enchant-ui-state.md](docs/enchant-ui-state.md).
 - O backup pré-EULA foi restaurado com MD5 `38b1063e5591c7f1c47324bb555fc1e3`.
   A baseline da DLL `415cdd524ebcc3a05368ca1ed354c003` não foi recuperada;
   usar a DLL validada acima como rollback atual.
-- Em 2026-12-20, o exe anterior `d3b6a58dff5d2be15ab6781c9e052120` foi
-  preservado com MD5 validado como `.bak_pre_eula_skip_state2_...`; o candidate
-  validado `1bc217d7fcbe2cef50b16abb99c5f129` também permanece local em
-  `<pasta-rathena>\backup_sakray`.
+- Em 2026-12-20, o exe `1bc217d7fcbe2cef50b16abb99c5f129` (com o hook de
+  fonte do WARP) foi preservado como `.bak_pre_no_warp_font_...`; o exe sem
+  hook `6cb2191cbf3bec51363d02065534b505` foi deployado como principal e também
+  permanece em `<pasta-rathena>\backup_sakray`. O exe `d3b6a58...` continua
+  preservado.
 - `rathena-testserver/arquivos_sakray` reserva artefatos específicos do jogo;
   o NPC principal é replicado no caminho normal `npc/custom` do fork.
