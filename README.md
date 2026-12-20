@@ -22,4 +22,3 @@ YAGPDB e usar o terceiro como manual de operação.
 ## Organização
 
 - Tools, docs, proxy e demais artefatos Ragnarok foram separados para `rathena-testserver/arquivos_sakray/discord-docs-ragnarok/`.
-- Os artefatos ignorados ficam em `rathena-testserver/arquivos_sakray/discord-docs-ragnarok-ignored/` para revisão.

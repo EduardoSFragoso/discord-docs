@@ -25,4 +25,3 @@
 ## Organização
 
 - O conteúdo Ragnarok está em `rathena-testserver/arquivos_sakray/discord-docs-ragnarok/`.
-- Os artefatos ignorados estão em `rathena-testserver/arquivos_sakray/discord-docs-ragnarok-ignored/`.
