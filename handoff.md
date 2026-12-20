@@ -554,8 +554,9 @@ enchant, grupos 31/47 — NPC "Visual Stones", já funcional).
 file `0x9b9233` / VA `0xdb9e33`, displacement do `je` em VA `0xdb9e32`, de
 `0xc7` para `0x22`. Com `langtype 12`, o startup passa a selecionar o estado 2
 (login) em `0xdb9e56` em vez do estado 1 (EULA) em `0xdb9dfb`. Teste do usuário:
-**EULA ausente e login correto**. Este exe não contém o stub experimental da
-intro nem patch de fonte.
+**EULA ausente e login correto**. Este exe herda do base patcheado pelo
+WARP0716 os patches `CustomFontName=Tahoma` e `CustomFontHgtOffset=3`; não
+contém patch adicional de fonte nosso nem o stub experimental da intro.
 
 - O exe anterior, MD5 `d3b6a58dff5d2be15ab6781c9e052120`, foi preservado com
   MD5 validado em `<pasta-rathena>\backup_sakray`.
@@ -565,8 +566,12 @@ intro nem patch de fonte.
   `servertype primary`; `sclientinfo.xml` continua `langtype 0`. Os arquivos de
   serviço Brazil/Korea e os artefatos validados de DLL, `EnchantList_f.lub` e
   `itemInfo.lua` conferem com as cópias preservadas. Os problemas restantes de
-  fontes/layout, status/XP/job e enchant/item estão em RE separada; não são
-  causados pelo patch de fonte, que não está no exe atual.
+  fontes/layout, status/XP/job e enchant/item estão em RE separada. O manifest
+  do WARP0716 confirma `CustomFontName=Tahoma` e `CustomFontHgtOffset=3`
+  herdados: a chamada de `CreateFontA` em VA `0x544c64` é redirecionada para o
+  stub em `0x171da11`, que aplica `Tahoma` e soma `3` à altura. O candidate
+  `6cb2191cbf3bec51363d02065534b505` restaura somente essa chamada original
+  (4 bytes) e está pendente de teste do usuário.
 
 ### Arquitetura mapeada (VA; .text file = VA − 0x400C00)
 - Update da intro `0xd27560`: a cada frame zera buffer de eventos `0x15e8198`
