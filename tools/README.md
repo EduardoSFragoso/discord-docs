@@ -88,6 +88,21 @@ O `render_meme_garra.py` é o gerador do meme "cadê a garra?" (Freyja).
   norte, 2 e 6 = lados). O frame 0 de cada action pode ser vazio
   (`spr_index=-1`): use o primeiro frame com sprite real.
 
+## Utilitários de enchant e encoding
+
+Estes utilitários aceitam a pasta raiz do rAthena por argumento e não dependem
+de paths fixos de máquina. Os geradores compartilham `enchant_db_common.py`.
+
+| Tool | Uso |
+|---|---|
+| [`scan_npc_encodings.py`](scan_npc_encodings.py) | Escaneia uma pasta em busca de padrões em UTF-8/UTF-16: `python tools/scan_npc_encodings.py <pasta> --pattern booster --pattern valkyrie` |
+| [`enchant_db_ranges.py`](enchant_db_ranges.py) | Resume alvos e materiais de `item_enchant.yml`: `python tools/enchant_db_ranges.py <pasta-rathena>` |
+| [`gen_lista_itens_compacta.py`](gen_lista_itens_compacta.py) | Gera comandos `@item` consolidados: `python tools/gen_lista_itens_compacta.py <pasta-rathena> --groups 1-5,26-30 --output itens.txt` |
+| [`gen_lista_itens_teste.py`](gen_lista_itens_teste.py) | Gera Markdown com alvos, materiais e totais: `python tools/gen_lista_itens_teste.py <pasta-rathena> --groups 31 --output lista.md` |
+
+Sem `--groups`, os geradores processam todos os entries. Para executar os testes:
+`python -m unittest discover -s tools/tests`.
+
 ## Scripts históricos (one-shot — os GRFs de Downloads foram apagados)
 
 São o registro de **como** os JSONs de `tools/data/grf_index/` nasceram;

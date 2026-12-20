@@ -131,11 +131,37 @@ typedef int (__thiscall* SetupEnchantUI_t)(void* wnd, unsigned long lo, unsigned
 typedef void (__cdecl* EraseListNodes_t)(void* list, void* head);
 typedef void (__thiscall* ClearTargetItems_t)(void* page);
 typedef void (__thiscall* NotifySubPage_t)(void* subpage);
+typedef void (__thiscall* SyncSubPages_t)(void* wnd, void* arg1, void* arg2);
 // ciclo nativo de reabertura (usado quando o estado vivo não basta):
 typedef void* (__thiscall* CreateById_t)(void* root, int id);
 typedef void (__thiscall* CloseById_t)(void* root, int id);
 static CreateById_t Game_CreateWindow = (CreateById_t)0x00a39340;
 static CloseById_t Game_CloseWindow = (CloseById_t)0x00a2e770;
+
+// UI nativa do combo de filtro (CUIComboBox<CUIComboItem, std::string>)
+typedef void* (__cdecl* AllocGame_t)(size_t size);
+typedef void (__thiscall* SetPos_t)(void* obj, int x, int y);
+typedef void (__thiscall* AttachGame_t)(void* parent, void* child);
+typedef void (__thiscall* StdStringCtor_t)(void* str, const char* s);
+typedef void (__thiscall* ListScroll_t)(void* list, int pos);
+typedef void (__thiscall* ListSetSize_t)(void* list, int w, int h);
+typedef int (__thiscall* ComboAddItem_t)(void* combo, const void* str, int update);
+typedef void (__thiscall* StdStringDtor_t)(void* str);
+typedef void (__thiscall* GroupCtor_t)(void* owner);
+typedef void (__thiscall* GroupOnCreate_t)(void* owner, int w, int h);
+typedef void (__cdecl* FreeGame_t)(void* ptr, size_t size);
+typedef void (__thiscall* StdFuncDestroy_t)(void* functor, int freeIt);
+static AllocGame_t Game_Alloc = (AllocGame_t)0x00dbbc4f;
+static SetPos_t Game_SetPos = (SetPos_t)0x00a23450;
+static AttachGame_t Game_Attach = (AttachGame_t)0x00a1b780;
+static StdStringCtor_t Game_StdStringCtor = (StdStringCtor_t)0x004e5330;
+static ListScroll_t Game_ListScroll = (ListScroll_t)0x009e3c70;
+static ListSetSize_t Game_ListSetSize = (ListSetSize_t)0x009e3570;
+static ComboAddItem_t Game_ComboAddItem = (ComboAddItem_t)0x009ebf70;
+static StdStringDtor_t Game_StdStringDtor = (StdStringDtor_t)0x004f08f0;
+static GroupCtor_t Game_GroupCtor = (GroupCtor_t)0x009ea0d0;
+static GroupOnCreate_t Game_GroupOnCreate = (GroupOnCreate_t)0x009dcfd0;
+static FreeGame_t Game_Free = (FreeGame_t)0x00dbbc7f;
 
 static const unsigned long K_UIROOT = 0x131f4e8;
 static const int K_ENCHANT_WND_ID = 0x2716;
@@ -147,6 +173,7 @@ static SetupEnchantUI_t Game_SetupEnchantUI = (SetupEnchantUI_t)0x009c07e0;
 // 0x9b51e0: destrói os CUITargetItem do vector [page+0xc8..0xcc]
 static EraseListNodes_t Game_EraseListNodes = (EraseListNodes_t)0x007936c0;
 static ClearTargetItems_t Game_ClearTargetItems = (ClearTargetItems_t)0x009b51e0;
+static SyncSubPages_t Game_SyncSubPages = (SyncSubPages_t)0x009bf510;
 // 0x6517e0: lookup do container por (lo,hi) no map do mgr (lower_bound);
 // se o container existe mas o vetor container+0..+4 está vazio, o Setup
 // retorna cedo SEM reconstruir nada (arma/lista somem, janela fica viva)
@@ -163,6 +190,7 @@ static HWND g_combo = nullptr;
 static HHOOK g_msgHook = nullptr;
 static HFONT g_font = nullptr;
 static volatile long g_pendingFilter = -1; // -1 = nada; 0..16 = filtro
+static volatile long g_liveApplying = 0; // protege a atualização ao vivo de reentrância
 static bool g_tracking = false;
 // luaIndex original do grupo (janela recem-aberta pelo servidor, lo < 1000000).
 // Necessario porque, apos o primeiro filtro, wnd+0xf8 passa a guardar o
@@ -175,6 +203,21 @@ static volatile unsigned long g_origHi = 0;
 static volatile long g_recreatePhase = 0; // 0 = nada; 1 = aguardando recriar
 static unsigned long g_rLo = 0, g_rHi = 0;
 static int g_rTicks = 0;
+
+// combo nativo: o jogo dono dos controles; não liberamos manualmente.
+static void* g_nativeOwner = nullptr;
+static void* g_nativeCombo = nullptr;
+static void* g_nativeList = nullptr;
+static void* g_nativeWnd = nullptr;
+static int g_nativeLastSel = -1;
+static bool g_nativeIgnoreInitialSel = false;
+static int g_nativeComboSerial = 0;
+static const char* g_nativeNames[] = {
+	"No filter", "Status", "Attack", "Defense", "Cast/Delay", "HP/SP",
+	"Size/Race/Element", "Swordsman", "Merchant", "Thief", "Archer",
+	"Mage", "Priest/Monk", "Taekwon/Star Gladiator", "Ninja/Kagerou",
+	"Gunslinger", "Summoner"
+};
 
 // ---------------------------------------------------------------------------
 // Log de diagnostico (no diretorio do exe do jogo)
@@ -271,25 +314,296 @@ static void LogRegistry(const char* tag)
 
 struct FilterDef { const wchar_t* name; unsigned long code; };
 static const FilterDef g_filters[] = {
-	{ L"Sem filtro (todos)",              0  },
+	{ L"No filter (all)",                 0  },
 	{ L"Status (Str/Agi/Vit/Int/Dex/Luk)",1  },
-	{ L"Ataque",                          2  },
-	{ L"Defesa",                          3  },
+	{ L"Attack",                          2  },
+	{ L"Defense",                         3  },
 	{ L"Cast/Delay",                      4  },
 	{ L"HP/SP",                           5  },
-	{ L"Tamanho/Raca/Elemento",           6  },
-	{ L"Espadachim",                      7  },
-	{ L"Mercador",                        8  },
-	{ L"Gatuno",                          9  },
-	{ L"Arqueiro",                        10 },
-	{ L"Mago",                            11 },
-	{ L"Clerigo/Monge",                   12 },
-	{ L"Taekwon/Solar",                   13 },
+	{ L"Size/Race/Element",               6  },
+	{ L"Swordsman",                       7  },
+	{ L"Merchant",                        8  },
+	{ L"Thief",                           9  },
+	{ L"Archer",                          10 },
+	{ L"Mage",                            11 },
+	{ L"Priest/Monk",                     12 },
+	{ L"Taekwon/Star Gladiator",          13 },
 	{ L"Ninja/Kagerou",                   14 },
-	{ L"Pistoleiro",                      15 },
-	{ L"Invocador",                       16 },
+	{ L"Gunslinger",                      15 },
+	{ L"Summoner",                        16 },
 };
 static const int g_nFilters = sizeof(g_filters) / sizeof(g_filters[0]);
+
+// ---------------------------------------------------------------------------
+// Combo nativo: cria o controle do jogo, popula a lista de dados e anexa à
+// janela de enchant. A seleção é lida por PollNativeCombo no hook.
+// ---------------------------------------------------------------------------
+// Remove o combo da lista de filhos do CUIGroupSkin antes de anexá-lo a outra
+// janela. Os nós de CUIControl+0x50 têm next/prev em +0/+4 e o filho em +8.
+static void DetachChild(void* parent, void* child)
+{
+	char* listObj = (char*)parent + 0x50;
+	void* sentinel = *(void**)listObj;
+	if (!sentinel) return;
+
+	void* node = *(void**)sentinel;
+	for (int guard = 0; node && node != sentinel && guard < 1000; ++guard) {
+		void* next = *(void**)node;
+		if (*(void**)((char*)node + 8) == child) {
+			void* prev = *(void**)((char*)node + 4);
+			*(void**)prev = next;
+			*(void**)((char*)next + 4) = prev;
+			*(int*)(listObj + 4) -= 1;
+			Game_Free(node, 0xc);
+			break;
+		}
+		node = next;
+	}
+	*(void**)((char*)child + 0x10) = nullptr;
+}
+
+// Libera o functor instalado em um std::function do jogo e deixa o controle
+// sem callback. O flag segue o cleanup nativo: external = functor != stdfunc.
+static void ClearStdFunction(void* stdfunc)
+{
+	void** slot = (void**)((char*)stdfunc + 0x24);
+	void* functor = *slot;
+	ProxyLog("combo nativo clear callback stdfunc=%p functor=%p external=%d",
+		stdfunc, functor, functor && functor != stdfunc);
+	if (functor) {
+		void** vft = *(void***)functor;
+		if (vft && vft[4]) {
+			StdFuncDestroy_t destroy = (StdFuncDestroy_t)vft[4];
+			destroy(functor, functor != stdfunc);
+		}
+		*slot = nullptr;
+	}
+}
+
+static void NativePopulateList(void* combo, void* list)
+{
+	void** dataPtr = (void**)((char*)list + 0xd4);
+	void* sentinel = *dataPtr;
+	if (!sentinel) return;
+
+	for (int i = 0; i < g_nFilters; i++) {
+		// CUIComboBox<CUIComboItem, std::string>::AddItem (0x9ebf70):
+		// copia o std::string para um nó de 0x20 bytes e mantém links/count.
+		unsigned char str[0x18] = {};
+		Game_StdStringCtor(str, g_nativeNames[i]);
+		Game_ComboAddItem(combo, str, 0);
+		Game_StdStringDtor(str);
+	}
+
+	// O owner nativo já instalou os callbacks com o capture correto; não
+	// sobrescrevemos combo+0xa0/+0xc8 ou list+0x110 aqui.
+	int itemHeight = *(int*)((char*)list + 0xb8);
+	int listWidth = *(int*)((char*)list + 0x14);
+	if (itemHeight > 0)
+		Game_ListSetSize(list, listWidth, g_nFilters * itemHeight);
+	Game_ListScroll(list, 0);
+
+	ProxyLog("combo nativo cb134=%p selected=%d flags=%d,%d",
+		*(void**)((char*)list + 0x134), *(int*)((char*)list + 0xdc),
+		*(unsigned char*)((char*)list + 0xe0),
+		*(unsigned char*)((char*)list + 0xe1));
+	void* visible = *(void**)((char*)list + 0xc8);
+	void* visibleEnd = *(void**)((char*)list + 0xcc);
+	for (int j = 0; visible && visibleEnd && (char*)visible < (char*)visibleEnd && j < 20;
+		++j, visible = (char*)visible + 4) {
+		void* item = *(void**)visible;
+		if (item) {
+			void* textControl = *(void**)((char*)item + 0xe8);
+			const char* text = textControl ? (const char*)textControl + 0x80
+				: (const char*)item + 0x80;
+			ProxyLog("combo nativo visível %d item=%p controle=%p text=%.16s",
+				j, item, textControl, text);
+		}
+	}
+
+	void* first = *(void**)sentinel;
+	void* last = *(void**)((char*)sentinel + 4);
+	ProxyLog("combo nativo lista count=%d dims=%d,%d vec=%d sentinel=%p first=%p last=%p next=%p prev=%p",
+		*(int*)((char*)list + 0xd8),
+		*(int*)((char*)list + 0xb4), *(int*)((char*)list + 0xb8),
+		(*(int*)((char*)list + 0xcc) - *(int*)((char*)list + 0xc8)) / 4,
+		sentinel, first, last,
+		first ? *(void**)first : nullptr,
+		first ? *(void**)((char*)first + 4) : nullptr);
+
+	void* it = first;
+	for (int j = 0; j < 20 && it && it != sentinel; ++j) {
+		ProxyLog("combo nativo no %d addr=%p next=%p prev=%p", j, it,
+			*(void**)it, *(void**)((char*)it + 4));
+		it = *(void**)it;
+	}
+	ProxyLog("combo nativo lista fim it=%p", it);
+}
+
+static void EnsureNativeCombo(void* wnd)
+{
+	if (!wnd) {
+		g_nativeOwner = nullptr;
+		g_nativeCombo = nullptr;
+		g_nativeList = nullptr;
+		g_nativeWnd = nullptr;
+		g_nativeLastSel = -1;
+		g_nativeIgnoreInitialSel = false;
+		return;
+	}
+	if (g_nativeCombo && g_nativeWnd == wnd) return;
+
+	g_nativeOwner = nullptr;
+	g_nativeCombo = nullptr;
+	g_nativeList = nullptr;
+	g_nativeWnd = nullptr;
+
+	// Cria o CUIGroupSkin nativo para executar todo o OnCreate, incluindo a
+	// inicialização posterior ao Create e os callbacks com capture do owner.
+	void* owner = Game_Alloc(0x88);
+	if (!owner) return;
+	Game_GroupCtor(owner);
+	Game_GroupOnCreate(owner, 0, 0);
+
+	void* combo = *(void**)((char*)owner + 0x84);
+	if (!combo) return;
+	// O lambda1 do CUIGroupSkin executa lógica de group settings e crashou em
+	// alguns filtros. A seleção do filtro fica no PollNativeCombo; os lambdas
+	// de texto em combo+0xc8 e list+0x110 são preservados.
+	ClearStdFunction((char*)combo + 0xa0);
+	void* list = *(void**)((char*)combo + 0x8c);
+	if (!list) return;
+	NativePopulateList(combo, list);
+
+	DetachChild(owner, combo);
+	Game_Attach(wnd, combo);
+	// Imediatamente à direita de Reset na strip (225,18): Reset termina em 468.
+	Game_SetPos(combo, 468, 18);
+
+	g_nativeOwner = owner;
+	g_nativeCombo = combo;
+	g_nativeList = list;
+	g_nativeWnd = wnd;
+	g_nativeLastSel = *(int*)((char*)list + 0xdc);
+	g_nativeIgnoreInitialSel = (g_nativeLastSel == -1 && g_nativeComboSerial == 0);
+	g_nativeComboSerial++;
+	ProxyLog("combo nativo owner=%p combo=%p list=%p count=%d sel=%d size=%d,%d pos=%d,%d",
+		owner, combo, list, *(int*)((char*)list + 0xd8), g_nativeLastSel,
+		*(int*)((char*)combo + 0x14), *(int*)((char*)combo + 0x18),
+		*(int*)((char*)combo + 0x1c), *(int*)((char*)combo + 0x20));
+}
+
+static void PollNativeCombo(void)
+{
+	if (!g_nativeList) return;
+	int sel = *(int*)((char*)g_nativeList + 0xdc);
+	if (sel == g_nativeLastSel) return;
+	if (g_nativeIgnoreInitialSel) {
+		g_nativeIgnoreInitialSel = false;
+		if (sel == 0) {
+			g_nativeLastSel = sel;
+			ProxyLog("combo nativo selecao inicial ignorada=%d", sel);
+			return;
+		}
+		ProxyLog("combo nativo selecao inicial nao vazia=%d", sel);
+	}
+	g_nativeLastSel = sel;
+	ProxyLog("combo nativo selecao=%d", sel);
+	if (sel >= 0 && sel < g_nFilters)
+		InterlockedExchange(&g_pendingFilter, (long)sel);
+}
+
+// ---------------------------------------------------------------------------
+// Candidato de atualização ao vivo: preserva controles e usa o item selecionado
+// nativo como arg1 do sync. Não há fallback automático para close/recreate.
+// ---------------------------------------------------------------------------
+static void* FindSelectedChild(void* page)
+{
+	if (!page) return nullptr;
+	char* begin = *(char**)((char*)page + 0xc8);
+	char* end = *(char**)((char*)page + 0xcc);
+	int selected = *(int*)((char*)page + 0xdc);
+	int count = *(int*)((char*)page + 0xd8);
+	if (!begin || !end || end < begin || selected < 0 || selected >= count)
+		return nullptr;
+
+	// O vector é pequeno; o limite evita percorrer memória corrompida.
+	for (char* p = begin; p < end && p < begin + 256; p += 4) {
+		void* child = *(void**)p;
+		if (!child) continue;
+		int index = *(int*)((char*)child + 0x94);
+		void* game = *(void**)((char*)child + 0xe8);
+		ProxyLog("live candidate filho=%p idx=%d game=%p sel=%d count=%d",
+			child, index, game, selected, count);
+		if (index == selected && game) return child;
+	}
+	return nullptr;
+}
+
+struct LiveApplyScope {
+	LiveApplyScope() { g_liveApplying = 1; }
+	~LiveApplyScope() { g_liveApplying = 0; }
+};
+
+static void TryLiveFilter(void* wnd, unsigned long lo, unsigned long hi, long filtro)
+{
+	if (!wnd) return;
+	LiveApplyScope scope;
+	void* page = *(void**)((char*)wnd + 0xe0);
+	if (!page) {
+		ProxyLog("live candidate: page nulo");
+		return;
+	}
+
+	ProxyLog("live candidate inicio filtro=%ld page=%p vec=%p,%p sel=%d count=%lu",
+		filtro, page, *(void**)((char*)page + 0xc8),
+		*(void**)((char*)page + 0xcc), *(int*)((char*)page + 0xdc),
+		*(unsigned long*)((char*)page + 0xd8));
+	// Não modifica nada se não existir um arg1 nativo válido antes do Setup.
+	if (!FindSelectedChild(page)) {
+		ProxyLog("live candidate: nenhum filho selecionado válido antes; filtro=%ld",
+			filtro);
+		return;
+	}
+
+	void** listHead = (void**)((char*)page + 0xd4);
+	void* sentinel = *listHead;
+	unsigned long* size = (unsigned long*)((char*)page + 0xd8);
+	ProxyLog("live candidate antes filtro=%ld page=%p size=%lu sel=%d wnd58=%d",
+		filtro, page, *size, *(int*)((char*)page + 0xdc),
+		*(unsigned char*)((char*)wnd + 0x58));
+
+	if (sentinel && *size > 0) {
+		Game_EraseListNodes(listHead, sentinel);
+		((unsigned long*)sentinel)[0] = (unsigned long)sentinel;
+		((unsigned long*)sentinel)[1] = (unsigned long)sentinel;
+		*size = 0;
+	}
+	// NÃO chamar ClearTargetItems: ele destrói o arg1 nativo.
+	int setupRet = Game_SetupEnchantUI(wnd, lo, hi);
+	void* current = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+	if (current != wnd) {
+		ProxyLog("live candidate: Setup ret=%d e wnd mudou %p -> %p",
+			setupRet, wnd, current);
+		return;
+	}
+	if (!*(void**)((char*)wnd + 0x100) || *(void**)((char*)wnd + 0xe0) != page) {
+		ProxyLog("live candidate: Setup invalidou container/page ret=%d", setupRet);
+		return;
+	}
+
+	void* child = FindSelectedChild(page);
+	if (!child) {
+		ProxyLog("live candidate: nenhum filho válido após Setup; sync não chamado");
+		return;
+	}
+	ProxyLog("live candidate sync child=%p lo=%lu hi=%lu wnd58=%d",
+		child, lo, hi, *(unsigned char*)((char*)wnd + 0x58));
+	Game_SyncSubPages(wnd, child, nullptr);
+	ProxyLog("live candidate fim size=%lu sel=%d wnd58=%d",
+		*(unsigned long*)((char*)page + 0xd8),
+		*(int*)((char*)page + 0xdc), *(unsigned char*)((char*)wnd + 0x58));
+}
 
 // ---------------------------------------------------------------------------
 // Hook WH_GETMESSAGE: roda na thread do jogo quando ela bombeia mensagens.
@@ -299,6 +613,8 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 {
 	if (code >= 0) {
 		void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
+		EnsureNativeCombo(wnd);
+		PollNativeCombo();
 
 		// fase 2 da reabertura: janela ja fechou, recriar com a variante
 		if (g_recreatePhase == 1) {
@@ -341,7 +657,7 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 			// enviado; quem normaliza é o SERVIDOR (handler do CZ 0xb9c).
 		}
 
-		if (g_pendingFilter >= 0) {
+		if (g_pendingFilter >= 0 && !g_liveApplying) {
 			long filtro = g_pendingFilter;
 			g_pendingFilter = -1;
 			unsigned long origLo = g_origLo;
@@ -361,15 +677,7 @@ static LRESULT CALLBACK GameMsgHook(int code, WPARAM wParam, LPARAM lParam)
 				targetHi = 0;
 			}
 			if (wnd && origLo) {
-				// Filtro nativo v10, fase 1: fecha a janela agora; a fase 2
-				// (callbacks adiante) recria com a variante e libera o gate.
-				g_rLo = targetLo;
-				g_rHi = targetHi;
-				g_rTicks = 0;
-				g_recreatePhase = 1;
-				Game_CloseWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
-				ProxyLog("filtro v10 fase1 alvo=(%lu,%lu)", targetLo,
-					targetHi);
+				TryLiveFilter(wnd, targetLo, targetHi, filtro);
 			}
 			else {
 				ProxyLog("acao ignorada (wnd=%p origLo=%lu)", wnd, origLo);
@@ -603,6 +911,7 @@ static void CreateOverlay(void* wnd)
 
 static void UpdateOverlay()
 {
+	return; // overlay Win32 desativado: o filtro usa o combo nativo do jogo
 	void* wnd = Game_FindWindow((void*)K_UIROOT, K_ENCHANT_WND_ID);
 	if (wnd && !g_tracking) {
 		g_tracking = true;

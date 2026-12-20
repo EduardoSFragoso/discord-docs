@@ -1444,3 +1444,21 @@ em [docs/enchant-ui-state.md](docs/enchant-ui-state.md).
   preservado.
 - `rathena-testserver/arquivos_sakray` reserva artefatos específicos do jogo;
   o NPC principal é replicado no caminho normal `npc/custom` do fork.
+
+## Limpeza de tools e preservação da proxy (2026-12-20)
+
+- `scan_npc_encodings.py`, `enchant_db_ranges.py`, `gen_lista_itens_compacta.py`
+  e `gen_lista_itens_teste.py` foram generalizados com CLI, funções
+  reutilizáveis em `enchant_db_common.py` e testes em `tools/tests/`.
+  A lógica de cálculo foi comparada com a original em todos os 138 entries de
+  `item_enchant.yml`; os 6 testes unitários passam.
+- As tools one-off de episódio, registro/TestGate e reescrita de docs foram
+  removidas. `encantos_arma_glacier.md` também foi removido. O mapa validado
+  `pedras-visuais-ids.md` foi movido para `docs/` após conferir 67 IDs no índice
+  do client/rAthena e 63 pares ID/Aegis no banco do rAthena.
+- `enchant-filter-dll/dllmain.cpp` foi preservado no commit como snapshot do
+  fonte associado à DLL validada `e31849d76574d585dc6d41d3a90f8d00` e ao
+  `compilar.bat`. A revisão estática não encontrou erro óbvio de sintaxe/tipo,
+  paths absolutos ou segredos; pendências de ciclo de vida, reentrância e
+  fallback permanecem documentadas. Nenhum build ou deploy novo foi feito na
+  limpeza.
