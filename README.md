@@ -4,6 +4,8 @@ Repo para configs/docs do bot Discord (YAGPDB) e assets de mídia usados em coma
 
 ## 1. Docs do bot (YAGPDB)
 
+> **Autoria do sistema de leveling:** desenvolvido por @jo3-1.
+
 | Doc | Conteúdo |
 |---|---|
 | [yagpdb-leveling-setup.md](yagpdb-leveling-setup.md) | Comandos 1–7: sistema de níveis (XP, recompensas de cargo, leaderboard) com templates completos |
