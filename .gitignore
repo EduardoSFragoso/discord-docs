@@ -1,7 +1,2 @@
-tools/data/
 __pycache__/
 *.pyc
-fix_names_report.txt
-enchant-filter-dll/*.obj
-enchant-filter-dll/*.lib
-enchant-filter-dll/*.exp

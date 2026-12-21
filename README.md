@@ -18,7 +18,3 @@ YAGPDB e usar o terceiro como manual de operação.
 
 - `media/` contém **112 assets** usados nos comandos do Discord: emoticons GIF lossless e memes com sprites do jogo.
 - Os assets foram gerados a partir de GRF Ragnarok, mas **permanecem neste repo por serem usados no Discord**.
-
-## Organização
-
-- Tools, docs, proxy e demais artefatos Ragnarok foram separados para `rathena-testserver/arquivos_sakray/discord-docs-ragnarok/`.

@@ -21,7 +21,3 @@
 - [yagpdb-leveling-setup.md](yagpdb-leveling-setup.md)
 - [yagpdb-commands-8-14.md](yagpdb-commands-8-14.md)
 - [yagpdb-roles-and-media-guide.md](yagpdb-roles-and-media-guide.md)
-
-## Organização
-
-- O conteúdo Ragnarok está em `rathena-testserver/arquivos_sakray/discord-docs-ragnarok/`.
